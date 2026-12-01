@@ -88,8 +88,3 @@ playwright-report/
 
 # Git Hooks
 .husky/_
-
-# AI Assistant Customizations & Memory
-.agents/
-.agent/
-_agents/
