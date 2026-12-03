@@ -100,12 +100,10 @@ export default function Loader() {
                     </div>
                 </div>
 
-                {/* Titolo Principale */}
                 <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                     {t('dyn_searching_stations')}
                 </h3>
 
-                {/* Testo di Stato Contestuale */}
                 <p className="text-xs sm:text-sm text-slate-300 mt-2 max-w-sm leading-relaxed min-h-10 flex items-center justify-center">
                     {statusStage === 'waking'
                         ? t('dyn_server_waking')
@@ -114,7 +112,6 @@ export default function Loader() {
                             : t('dyn_comparing_prices')}
                 </p>
 
-                {/* Barra di Avanzamento Dinamica proporzionata */}
                 <div className="w-full mt-4">
                     <div className="flex justify-between items-center text-[11px] font-bold text-slate-400 mb-1.5 px-0.5">
                         <span className="text-blue-400">
@@ -131,7 +128,6 @@ export default function Loader() {
                     </div>
                 </div>
 
-                {/* Pulsanti discreti */}
                 <div className="flex items-center justify-center gap-3 mt-6 w-full">
                     {error && (
                         <button

@@ -80,7 +80,7 @@ const manualIcon = L.divIcon({
     </div>
   `,
   iconSize: [20, 28],
-  iconAnchor: [10, 28]
+  iconAnchor: [10, 24]
 });
 
 function LocationMarker() {
@@ -192,15 +192,30 @@ function MapFixer() {
   return null;
 }
 
+// react-leaflet's GeoJSON ignores data updates (it only handles style), so the
+// layers must be remounted whenever the geometry changes, or the old route
+// stays on the map forever. A WeakMap gives every geometry object a stable
+// identity usable as React key, without touching refs during render.
+const geometryIds = new WeakMap();
+let nextGeometryId = 1;
+const geometryKey = (geometry) => {
+  if (!geometryIds.has(geometry)) {
+    geometryIds.set(geometry, nextGeometryId);
+    nextGeometryId += 1;
+  }
+  return geometryIds.get(geometry);
+};
+
 export const RouteLayer = memo(function RouteLayer({ geometry, isFallback }) {
   if (!geometry) return null;
+  const geoKey = geometryKey(geometry);
   const outlineStyle = isFallback ? geoJsonFallbackOutlineStyle : geoJsonOutlineStyle;
   const innerStyle = isFallback ? geoJsonFallbackInnerStyle : geoJsonInnerStyle;
 
   return (
     <>
-      <GeoJSON data={geometry} style={outlineStyle} />
-      <GeoJSON data={geometry} style={innerStyle} />
+      <GeoJSON key={`outline-${geoKey}`} data={geometry} style={outlineStyle} />
+      <GeoJSON key={`inner-${geoKey}`} data={geometry} style={innerStyle} />
     </>
   );
 }, (prev, next) => prev.geometry === next.geometry && prev.isFallback === next.isFallback);

@@ -1,16 +1,8 @@
 User-agent: Googlebot
 Allow: /
-Allow: /llms.txt
-Allow: /.well-known/
-Allow: /ai-catalog.json
-Allow: /ard.json
 
 User-agent: *
 Allow: /
-Allow: /llms.txt
-Allow: /.well-known/
-Allow: /ai-catalog.json
-Allow: /ard.json
 Disallow: /api/
 Disallow: /admin-stats
 Disallow: /*?*lat=
@@ -19,20 +11,16 @@ Crawl-delay: 5
 
 # AI Search Assistants & Citation Engines
 User-agent: GPTBot
-Allow: /
-Allow: /llms.txt
+Disallow: /
 
 User-agent: ChatGPT-User
-Allow: /
-Allow: /llms.txt
+Disallow: /
 
 User-agent: PerplexityBot
-Allow: /
-Allow: /llms.txt
+Disallow: /
 
 User-agent: Claude-Web
-Allow: /
-Allow: /llms.txt
+Disallow: /
 
 # Aggressive Scraper Bots & Bulk Scrapers
 User-agent: Bytespider
@@ -78,6 +66,4 @@ Disallow: /
 
 # Sitemap Master Index (Pruned dynamic sub-sitemaps loaded via index)
 Sitemap: https://fuelfinder-italia.onrender.com/sitemap.xml
-
-# AI Agent Discovery Catalog (RFC 8615 / WebMCP): https://fuelfinder-italia.onrender.com/.well-known/ai-catalog.json
 

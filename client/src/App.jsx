@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { StationsProvider, useStations } from './context/StationsContext';
@@ -15,32 +15,12 @@ import Maintenance from './components/Maintenance';
 import { ROUTES } from './config/routes.js';
 import { getApiUrl } from './config/api';
 import { isMaintenanceActive } from './config/maintenance';
-import { slugify, translateFuel } from './utils/formatters';
+import { translateFuel } from './utils/formatters';
+import { getRealCityName, enToItCities } from './services/geocoding';
+import { useUrlSync } from './hooks/useUrlSync';
+import { useCityFromUrl } from './hooks/useCityFromUrl';
+import { useReverseGeocode } from './hooks/useReverseGeocode';
 const MapArea = lazy(() => import('./components/MapArea'));
-
-const enToItCities = {
-    'rome': 'roma', 'milan': 'milano', 'naples': 'napoli', 'venice': 'venezia',
-    'florence': 'firenze', 'turin': 'torino', 'genoa': 'genova', 'padua': 'padova',
-    'syracuse': 'siracusa', 'mantua': 'mantova'
-};
-
-const getRealCityName = async (slug, lang) => {
-    let searchSlug = slug.toLowerCase();
-    if (lang === 'en' && enToItCities[searchSlug]) {
-        searchSlug = enToItCities[searchSlug];
-    }
-    try {
-        const res = await fetch(getApiUrl(`/api/cities/validate?slug=${encodeURIComponent(searchSlug)}`));
-        const data = await res.json();
-        if (data.valid) {
-            return data.city.name;
-        }
-    } catch {
-        // Error ignored to keep console clean
-    }
-    return (slug.charAt(0).toUpperCase() + slug.slice(1).toLowerCase());
-};
-
 
 const MapLoadingSkeleton = () => (
     <div className="w-full h-[55vh] md:h-150 rounded-[30px] border-4 border-slate-300 dark:border-slate-600 bg-slate-200 dark:bg-slate-800 animate-pulse mb-8 md:mb-0"></div>
@@ -56,13 +36,16 @@ function LayoutContent() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
-    const { stations, fuelType, setLocationStr, setUserPos, userPos, setSelectedStation } = useStations();
+    const { stations, fuelType, setUserPos, userPos, setSelectedStation } = useStations();
     const [viewMode, setViewMode] = useState('map');
     const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
     const [mapInteractive, setMapInteractive] = useState(false);
 
     const { city, stationId } = useParams();
     const currLang = (i18n.resolvedLanguage || 'it').split('-')[0];
+
+    useCityFromUrl(currLang);
+    useReverseGeocode(currLang, fuelType);
 
     useEffect(() => {
         const handleInteraction = () => setMapInteractive(true);
@@ -92,32 +75,30 @@ function LayoutContent() {
 
     useEffect(() => {
         const itFuel = translateFuel(fuelType || 'Benzina', 'it');
-        
-        const displayItFuel = itFuel;
         const displayEnFuel = translateFuel(itFuel, 'en');
 
         if (stationId) {
             getRealCityName(city || '', currLang).then(cityName => {
                 document.title = currLang === 'it'
-                    ? `FuelFinder Italia - Distributore ${cityName} (${displayItFuel})`
+                    ? `FuelFinder Italia - Distributore ${cityName} (${itFuel})`
                     : `FuelFinder Italy - Gas Station in ${cityName} (${displayEnFuel})`;
             });
         } else if (city) {
             getRealCityName(city, currLang).then(cityName => {
-                document.title = currLang === 'it' 
-                    ? `FuelFinder Italia - Prezzi ${displayItFuel} a ${cityName}` 
+                document.title = currLang === 'it'
+                    ? `FuelFinder Italia - Prezzi ${itFuel} a ${cityName}`
                     : `FuelFinder Italy - Prices for ${displayEnFuel} in ${cityName}`;
             });
         } else {
             document.title = currLang === 'it'
-                ? `FuelFinder Italia - Prezzi ${displayItFuel}`
+                ? `FuelFinder Italia - Prezzi ${itFuel}`
                 : `FuelFinder Italy - Prices for ${displayEnFuel}`;
         }
     }, [city, stationId, currLang, fuelType]);
 
     // Traccia la visita al caricamento dell'app
     useEffect(() => {
-        fetch(getApiUrl('/api/visit')).catch(() => {});
+        fetch(getApiUrl('/api/visit')).catch((err) => console.warn('[Analytics] Visit tracking failed:', err?.message || err));
     }, []);
 
     // Load single station directly if stationId param is present
@@ -137,34 +118,10 @@ function LayoutContent() {
                             setUserPos({ lat: data.station.lat, lng: data.station.lng, type: 'station' });
                         }
                     })
-                    .catch(() => {});
+                    .catch((err) => console.warn('[Stations] Direct station load failed:', err?.message || err));
             }
         }
     }, [stationId, stations, setSelectedStation, setUserPos]);
-
-    // Auto-search for city from URL (if not direct station view)
-    useEffect(() => {
-        if (city && !stationId) {
-            getRealCityName(city, currLang).then(cityName => {
-                setLocationStr(cityName);
-                
-                if (location.state && location.state.preventRecenter) {
-                    return;
-                }
-                
-                const geocodeUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(cityName + ', Italia')}&email=contact@fuelfinder.it`;
-                fetch(geocodeUrl)
-                    .then(res => (res && res.ok !== false ? res.json() : []))
-                    .then(data => {
-                        if (Array.isArray(data) && data.length > 0) {
-                            const { lat, lon } = data[0];
-                            setUserPos({ lat: parseFloat(lat), lng: parseFloat(lon) });
-                        }
-                    })
-                    .catch(() => {});
-            });
-        }
-    }, [city, stationId, setLocationStr, setUserPos, location.state, currLang]);
 
     // Auto-select cheapest station when data loads for a city, or when fuel changes (only if no specific stationId requested)
     useEffect(() => {
@@ -178,92 +135,28 @@ function LayoutContent() {
         }
     }, [city, stationId, stations, setSelectedStation]);
 
-    const lastGeocodedPos = useRef(null);
-
-    // Reverse geocode when user clicks or uses GPS
-    useEffect(() => {
-        if (userPos && (userPos.type === 'click' || userPos.type === 'gps')) {
-            const posKey = `${userPos.lat},${userPos.lng}`;
-            if (lastGeocodedPos.current === posKey) return;
-            const reverseUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${userPos.lat}&lon=${userPos.lng}&email=contact@fuelfinder.it`;
-            fetch(reverseUrl)
-                .then(res => (res && res.ok !== false ? res.json() : null))
-                .then(data => {
-                    if (data && data.address) {
-                        const cityMatch = data.address.city || data.address.town || data.address.village || data.address.municipality;
-                        if (cityMatch) {
-                            const searchSlug = slugify(cityMatch);
-                            
-                            fetch(getApiUrl(`/api/cities/validate?slug=${encodeURIComponent(searchSlug)}`))
-                                .then(res => (res && res.ok !== false ? res.json() : { valid: false }))
-                                .then(validateData => {
-                                    if (validateData && validateData.valid) {
-                                        let targetCitySlug = searchSlug;
-                                        if (currLang === 'en' && Object.values(enToItCities).includes(searchSlug)) {
-                                             const enEntry = Object.entries(enToItCities).find(([, it]) => it === searchSlug);
-                                             if (enEntry) targetCitySlug = enEntry[0];
-                                        }
-                                        
-                                        const pathSegment = ROUTES[currLang]?.cityPrefix || ROUTES.it.cityPrefix;
-                                        
-                                        let urlFuel = currLang === 'en' ? translateFuel(fuelType, 'en') : fuelType;
-                                        if (!urlFuel) urlFuel = currLang === 'en' ? 'petrol' : 'benzina';
-                                        
-                                        const newPath = `/${currLang}/${pathSegment}/${targetCitySlug}/${urlFuel.toLowerCase()}`;
-                                        
-                                        const searchParams = new URLSearchParams(location.search);
-                                        searchParams.delete('fuel');
-                                        searchParams.delete('carburante');
-                                        const finalSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
-                                        
-                                        if (location.pathname !== newPath) {
-                                            lastGeocodedPos.current = posKey; // set before navigate to avoid double trigger
-                                            // Preserve query params (serviceType)
-                                            navigate(`${newPath}${finalSearch}`, { state: { preventRecenter: true } });
-                                        } else {
-                                            lastGeocodedPos.current = posKey;
-                                        }
-                                    }
-                                }).catch(() => {});
-                        }
-                    }
-                })
-                .catch(() => {});
-        }
-    }, [userPos, currLang, location.pathname, location.search, navigate, fuelType]);
-
     const toggleTheme = useCallback(() => setTheme(prev => prev === 'light' ? 'dark' : 'light'), []);
     
     const toggleLanguage = useCallback(() => {
         const nextLang = currLang === 'it' ? 'en' : 'it';
         let newPath = `/${nextLang}`;
         
-        if (city && stationId) {
-            let searchSlug = city.toLowerCase();
-            if (currLang === 'en' && enToItCities[searchSlug]) {
-                searchSlug = enToItCities[searchSlug];
+        if (city) {
+            let targetCitySlug = city.toLowerCase();
+            if (currLang === 'en' && enToItCities[targetCitySlug]) {
+                targetCitySlug = enToItCities[targetCitySlug];
             }
-            let targetCitySlug = searchSlug;
             if (nextLang === 'en') {
                 const enEntry = Object.entries(enToItCities).find(([, it]) => it === targetCitySlug);
                 if (enEntry) targetCitySlug = enEntry[0];
             }
             const cityPrefix = ROUTES[nextLang]?.cityPrefix || ROUTES.it.cityPrefix;
-            const stationPrefix = ROUTES[nextLang]?.stationPrefix || ROUTES.it.stationPrefix;
-            newPath = `/${nextLang}/${cityPrefix}/${targetCitySlug}/${stationPrefix}/${stationId}`;
-        } else if (city) {
-            let searchSlug = city.toLowerCase();
-            if (currLang === 'en' && enToItCities[searchSlug]) {
-                searchSlug = enToItCities[searchSlug];
+            if (stationId) {
+                const stationPrefix = ROUTES[nextLang]?.stationPrefix || ROUTES.it.stationPrefix;
+                newPath = `/${nextLang}/${cityPrefix}/${targetCitySlug}/${stationPrefix}/${stationId}`;
+            } else {
+                newPath = `/${nextLang}/${cityPrefix}/${targetCitySlug}`;
             }
-            let targetCitySlug = searchSlug;
-            if (nextLang === 'en') {
-                const enEntry = Object.entries(enToItCities).find(([, it]) => it === targetCitySlug);
-                if (enEntry) targetCitySlug = enEntry[0];
-            }
-            
-            const pathSegment = ROUTES[nextLang]?.cityPrefix || ROUTES.it.cityPrefix;
-            newPath = `/${nextLang}/${pathSegment}/${targetCitySlug}`;
         } else if (Object.values(ROUTES).some(r => location.pathname.includes('/' + r.explore))) {
             const exploreSegment = ROUTES[nextLang]?.explore || ROUTES.it.explore;
             newPath = `/${nextLang}/${exploreSegment}`;
@@ -375,42 +268,9 @@ function LayoutContent() {
 }
 
 function MainContent() {
-    const { i18n } = useTranslation();
-    const { lang, city, stationId, fuel } = useParams();
-    const navigate = useNavigate();
-    const location = useLocation();
-
     // Sync URL language with i18n
-    useEffect(() => {
-        const pathLang = location.pathname.startsWith('/en') ? 'en' : (location.pathname.startsWith('/it') ? 'it' : null);
-        const currentRouteLang = lang || pathLang;
-        
-        const resolvedLang = (i18n.resolvedLanguage || 'it').split('-')[0]; // force 'it' instead of 'it-IT'
-        const validLang = currentRouteLang && ['it', 'en'].includes(currentRouteLang) ? currentRouteLang : resolvedLang;
+    useUrlSync();
 
-        if (validLang !== (i18n.resolvedLanguage || '').split('-')[0]) {
-            i18n.changeLanguage(validLang);
-        }
-
-        if (currentRouteLang !== validLang) {
-            let redirectPath = `/${validLang}`;
-            if (city && stationId) {
-                const citySegment = ROUTES[validLang]?.cityPrefix || ROUTES.it.cityPrefix;
-                const stationSegment = ROUTES[validLang]?.stationPrefix || ROUTES.it.stationPrefix;
-                redirectPath += `/${citySegment}/${city}/${stationSegment}/${stationId}`;
-            } else if (city) {
-                const pathSegment = ROUTES[validLang]?.cityPrefix || ROUTES.it.cityPrefix;
-                redirectPath += `/${pathSegment}/${city}`;
-            }
-            if (fuel) {
-                const translatedFuel = translateFuel(fuel.toLowerCase(), validLang).toLowerCase();
-                redirectPath += `/${translatedFuel}`;
-            }
-            
-            navigate(`${redirectPath}${location.search}`, { replace: true });
-        }
-    }, [lang, city, stationId, fuel, i18n.resolvedLanguage, navigate, i18n, location.pathname, location.search]);
-    
     return (
         <StationsProvider>
             <LayoutContent />

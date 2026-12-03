@@ -1,6 +1,7 @@
 import { Marker, Popup } from 'react-leaflet';
 import { memo, useMemo } from 'react';
 import L from 'leaflet';
+import { useStations } from '../context/StationsContext';
 
 const capitals = [
     { name: 'Italy', capital: 'Rome', lat: 41.9028, lng: 12.4964, code: 'it', rotation: '12deg', isMirrored: false },
@@ -40,9 +41,14 @@ const CapitalMarker = memo(function CapitalMarker({ cap }) {
     const position = useMemo(() => [cap.lat, cap.lng], [cap.lat, cap.lng]);
     const icon = useMemo(() => capitalIcon(cap.code, cap.rotation, cap.isMirrored), [cap.code, cap.rotation, cap.isMirrored]);
     const bgStyle = useMemo(() => ({ backgroundImage: `url('https://flagcdn.com/${cap.code}.svg')` }), [cap.code]);
+    const { setUserPos } = useStations();
+    // Clicking a flag counts as clicking the map there, so the capital itself gets searched
+    const eventHandlers = useMemo(() => ({
+        click: () => setUserPos({ lat: cap.lat, lng: cap.lng, type: 'click' }),
+    }), [setUserPos, cap.lat, cap.lng]);
 
     return (
-        <Marker position={position} icon={icon} zIndexOffset={1000}>
+        <Marker position={position} icon={icon} zIndexOffset={1000} eventHandlers={eventHandlers}>
             <Popup className="custom-capital-popup" closeButton={false}>
                 <div className="text-center p-4 min-w-44 relative overflow-hidden rounded-2xl shadow-xl border-2 border-slate-300 dark:border-slate-600">
                     <div className="absolute inset-0 bg-cover bg-center opacity-90 dark:opacity-70" style={bgStyle}></div>

@@ -24,8 +24,9 @@ const Sidebar = memo(function Sidebar({ isOpen, onClose, cityName, langPrefix })
     return (
         <>
             {/* Sidebar Overlay */}
-            <div 
+            <div
                 aria-hidden="true"
+                data-testid="sidebar-overlay"
                 className={`fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 transition-opacity duration-200 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
                 onClick={onClose}
                 onKeyDown={handleOverlayKeyDown}

@@ -78,7 +78,6 @@ export default {
   "sidebar_location": "Current Location",
   "sidebar_nav": "Navigation",
   "sidebar_home": "Home (Map)",
-  "sidebar_stats": "Price Trends",
   "sidebar_explore": "Explore Cities (Directory)",
   "sidebar_install": "Install on Mobile (QR)",
   "install_modal_title": "📱 Install FuelFinder",
@@ -103,6 +102,9 @@ export default {
     "genova": "Genoa",
     "padova": "Padua",
     "siracusa": "Syracuse",
-    "mantova": "Mantua"
+    "mantova": "Mantua",
+    "title_station": "FuelFinder Italy - Gas Station in {{city}} ({{fuel}})",
+    "title_city": "FuelFinder Italy - Prices for {{fuel}} in {{city}}",
+    "title_home": "FuelFinder Italy - Prices for {{fuel}}"
   }
 }
