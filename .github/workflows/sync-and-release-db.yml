@@ -1,14 +1,15 @@
 name: Daily Database Build & Release
 
 on:
-  schedule:
-    # Runs at 07:15 UTC (09:15 CEST Summer) right after MIMIT publishes 09:00 data
-    - cron: '15 7 * * *'
-    # Runs at 08:15 UTC (09:15 CET Winter)
-    - cron: '15 8 * * *'
+  # Suspended:
+  # schedule:
+  #   # Runs at 07:15 UTC (09:15 CEST Summer) right after MIMIT publishes 09:00 data
+  #   - cron: '15 7 * * *'
+  #   # Runs at 08:15 UTC (09:15 CET Winter)
+  #   - cron: '15 8 * * *'
   workflow_dispatch:
-  repository_dispatch:
-    types: [sync-db, trigger-sync]
+  # repository_dispatch:
+  #   types: [sync-db, trigger-sync]
 
 concurrency:
   group: sync-and-release-db
