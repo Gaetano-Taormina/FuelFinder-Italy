@@ -1,4 +1,4 @@
-import { createClient } from '@libsql/client';
+import { createClient } from '../../server/db/sqliteClient.js';
 
 /**
  * Creates and initializes an in-memory SQLite database instance with full schema and optional mock seeds.
