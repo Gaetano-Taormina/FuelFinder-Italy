@@ -3,7 +3,7 @@ import {
     itToEnCities, 
     slugify, 
     escapeXml 
-} from '../utils/seoHelpers.js';
+} from './seo/helpers.js';
 
 export const fuelToDbCategory = Object.freeze({
     'benzina': 'benzina',

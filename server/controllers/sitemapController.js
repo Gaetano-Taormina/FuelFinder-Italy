@@ -1,5 +1,5 @@
 import { sitemapService } from '../services/sitemapService.js';
-import { getSafeHost } from '../utils/seoHelpers.js';
+import { getSafeHost } from '../services/seo/helpers.js';
 
 export class SitemapController {
     getSitemapIndex(req, res) {

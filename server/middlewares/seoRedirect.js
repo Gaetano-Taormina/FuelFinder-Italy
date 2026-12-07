@@ -5,7 +5,7 @@ import {
     enToItCities,
     itToEnCities,
     slugify 
-} from '../utils/seoHelpers.js';
+} from '../services/seo/helpers.js';
 
 const EN_FUEL_SLUGS = new Map([
     ['benzina', 'petrol'], ['gasolio', 'diesel'], ['gpl', 'lpg'], ['metano', 'cng'], ['gnl', 'lng'],

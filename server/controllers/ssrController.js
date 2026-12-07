@@ -16,7 +16,7 @@ import {
     REGEX_CITY,
     REGEX_STATION,
     REGEX_HOME_LANG
-} from '../utils/seoHelpers.js';
+} from '../services/seo/helpers.js';
 
 
 function generateETag(content) {
@@ -24,8 +24,12 @@ function generateETag(content) {
 }
 
 export class SsrController {
-    constructor(dbProvider) {
+    constructor(dbProvider, stationRepoFactory = (db) => new StationRepository(db)) {
         this.dbProvider = dbProvider;
+        this.stationRepoFactory = stationRepoFactory;
+        // One repository per resolved db instance: survives db re-initialization
+        // (healthcheck recovery) without rebuilding the repo on every request.
+        this.stationRepos = new Map();
         this.htmlCache = new Map();
     }
 
@@ -37,6 +41,15 @@ export class SsrController {
 
     getDb() {
         return typeof this.dbProvider === 'function' ? this.dbProvider() : this.dbProvider;
+    }
+
+    getStationRepo() {
+        const db = this.getDb();
+        if (!db) return null;
+        if (!this.stationRepos.has(db)) {
+            this.stationRepos.set(db, this.stationRepoFactory(db));
+        }
+        return this.stationRepos.get(db);
     }
 
     clearCache() {
@@ -61,18 +74,14 @@ export class SsrController {
         }
         
         const fuelKey = String(candidate).toLowerCase();
-        let rawFuel = 'Benzina';
-        if (fuelKey === 'gasolio' || fuelKey === 'diesel') {
-            rawFuel = 'Gasolio';
-        } else if (fuelKey === 'gpl' || fuelKey === 'lpg') {
-            rawFuel = 'GPL';
-        } else if (fuelKey === 'metano' || fuelKey === 'cng' || fuelKey === 'methane') {
-            rawFuel = 'Metano';
-        } else if (fuelKey === 'hvo') {
-            rawFuel = 'HVO';
-        } else if (fuelKey === 'gnl' || fuelKey === 'lng') {
-            rawFuel = 'GNL';
-        }
+        const FUEL_ALIAS_MAP = {
+            gasolio: 'Gasolio', diesel: 'Gasolio',
+            gpl: 'GPL', lpg: 'GPL',
+            metano: 'Metano', cng: 'Metano', methane: 'Metano',
+            hvo: 'HVO',
+            gnl: 'GNL', lng: 'GNL'
+        };
+        const rawFuel = FUEL_ALIAS_MAP[fuelKey] || 'Benzina';
         
         const lang = req.path.startsWith('/en') ? 'en' : 'it';
         const displayFuel = lang === 'en' ? fuelToEn[rawFuel] : rawFuel;
@@ -86,16 +95,12 @@ export class SsrController {
 
             if (stationMatch) {
                 const stationId = parseInt(stationMatch[5], 10);
-                const db = this.getDb();
-                if (db) {
-                    const stationRepo = new StationRepository(db);
+                const stationRepo = this.getStationRepo();
+                if (stationRepo) {
                     station = await stationRepo.findStationById(stationId);
                 }
                 if (!station) {
-                    const indexPath = this.getIndexPath();
-                    /* v8 ignore next */
-                    if (!fs.existsSync(indexPath)) return res.status(404).json({ error: 'Station not found' });
-                    return res.status(404).sendFile(indexPath);
+                    return res.status(404).sendFile(this.getIndexPath());
                 }
                 cacheKey = `${lang}_station_${station.id}_${stationMatch[6] ? slugify(rawFuel) : 'all'}`;
             } else if (cityMatch) {
@@ -108,19 +113,13 @@ export class SsrController {
                     citySlug = enToItCities[citySlug] || citySlug; 
                 }
                 
-                // Normalizza input
                 const normalizedSlug = slugify(citySlug);
                 const realCityObj = citySlugMap.get(normalizedSlug);
                 
                 if (!realCityObj) {
-                    const indexPath = this.getIndexPath();
-                    /* v8 ignore next */
-                    if (!fs.existsSync(indexPath)) return res.status(404).json({ error: 'City not found' });
-                    return res.status(404).sendFile(indexPath);
+                    return res.status(404).sendFile(this.getIndexPath());
                 }
 
-                
-                // Redirect slug mal formattati
                 const canonicalItalianSlug = slugify(realCityObj);
                 const expectedOriginalSlug = lang === 'en'
                     ? slugify(itToEnCities[canonicalItalianSlug] || canonicalItalianSlug)
@@ -152,11 +151,6 @@ export class SsrController {
             
             try {
                 const indexPath = this.getIndexPath();
-                /* v8 ignore start */
-                if (!fs.existsSync(indexPath)) {
-                    return res.status(200).json({ status: 'FuelFinder Headless API Online', route: req.path });
-                }
-                /* v8 ignore stop */
                 const templateHtml = await fs.promises.readFile(indexPath, 'utf-8');
                 const host = getSafeHost(req);
 
@@ -205,11 +199,10 @@ export class SsrController {
                     }
 
                     let cityPrices = [];
-                    const db = this.getDb();
-                    if (cityMatch && db) {
+                    const stationRepo = this.getStationRepo();
+                    if (cityMatch && stationRepo) {
                         const enToItFuel = { 'petrol': 'Benzina', 'diesel': 'Gasolio', 'lpg': 'GPL', 'cng': 'Metano' };
                         const dbFuelQuery = enToItFuel[rawFuel.toLowerCase()] || rawFuel;
-                        const stationRepo = new StationRepository(db);
                         cityPrices = await stationRepo.findCityPricesForSeo(cityCap, dbFuelQuery);
                     }
 
