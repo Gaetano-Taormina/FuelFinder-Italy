@@ -4,9 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { getDailyStats } from '../middlewares/analytics.js';
-import { validateStationsInput } from '../validators/apiValidator.js';
+import { validateStationsInput } from '../middlewares/apiValidator.js';
 import { StationService } from '../services/stationService.js';
-import { slugify } from '../utils/seoHelpers.js';
+import { slugify } from '../services/seo/helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +30,29 @@ const getCityData = () => {
 const CACHE_TTL = 15 * 60 * 1000; // 15 minuti
 const MAX_CACHE_SIZE = 1000;
 const apiCache = new Map();
+
+// Finestra cache di 12 ore ancorata agli orologi: 00:00 e 12:00 ora italiana.
+// Il contenuto pubblicato alle ~09:00 diventa stale al massimo entro 3 ore.
+function getRomeOffsetMs(date) {
+    const tzName = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Rome', timeZoneName: 'longOffset' })
+        .formatToParts(date)
+        .find(p => p.type === 'timeZoneName').value; // "GMT+01:00" | "GMT+02:00"
+    const m = tzName.match(/GMT([+-])(\d{2}):(\d{2})/);
+    const sign = m[1] === '-' ? -1 : 1;
+    return sign * (Number(m[2]) * 60 + Number(m[3])) * 60000;
+}
+
+export function nextTwelveHourBoundary(now = new Date()) {
+    const offsetMs = getRomeOffsetMs(now);
+    const local = new Date(now.getTime() + offsetMs);
+    const boundary = new Date(local);
+    if (local.getUTCHours() < 12) {
+        boundary.setUTCHours(12, 0, 0, 0);
+    } else {
+        boundary.setUTCHours(24, 0, 0, 0); // mezzanotte del giorno successivo
+    }
+    return new Date(boundary.getTime() - offsetMs);
+}
 
 // Helper per generare ETag deterministico e leggero
 function generateETag(data) {
@@ -140,7 +163,8 @@ export class ApiController {
             }
 
 
-            res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+            res.setHeader('Cache-Control', 'public');
+            res.setHeader('Expires', nextTwelveHourBoundary().toUTCString());
             if (cityDataEtag) {
                 res.setHeader('ETag', cityDataEtag);
             }

@@ -28,41 +28,20 @@ export function validateSqliteHeader(filePath) {
 }
 
 /**
- * Returns the appropriate streaming decompressor for the requested URL and headers.
- * Supports Zstandard (zstd), Brotli (br), and Gzip (gz).
- * @param {string} url 
- * @param {string} [contentType=''] 
- * @param {string} [contentEncoding=''] 
+ * Returns the streaming decompressor for the requested URL and headers.
+ * Only Gzip (.gz) is used for database artifacts; any other format is
+ * downloaded as-is and validated by the SQLite header check.
+ * @param {string} url
+ * @param {string} [contentType='']
+ * @param {string} [contentEncoding='']
+ * @param {object} [zlibModule=zlib]
  * @returns {import('node:stream').Transform | null}
  */
 export function getDecompressor(url, contentType = '', contentEncoding = '', zlibModule = zlib) {
     const rawUrl = (url || '').toLowerCase();
     const headers = `${contentType} ${contentEncoding}`.toLowerCase();
-
-    const isZstd = rawUrl.endsWith('.zst') || rawUrl.endsWith('.zstd') || headers.includes('zstd');
-    if (isZstd) {
-        if (typeof zlibModule.createZstdDecompress === 'function') {
-            const decompressor = zlibModule.createZstdDecompress();
-            /* v8 ignore next */
-            if (decompressor) return decompressor;
-        }
-        throw new Error('Zstandard (.zst) decompression requires Node.js >= 22. Please set NODE_VERSION=24 on Render or use the .gz URL.');
-    }
-
-    const isBrotli = rawUrl.endsWith('.br') || headers.includes('br') || headers.includes('brotli');
-    if (isBrotli) {
-        if (typeof zlibModule.createBrotliDecompress === 'function') {
-            return zlibModule.createBrotliDecompress();
-        }
-        return null;
-    }
-
     const isGzipped = rawUrl.endsWith('.gz') || headers.includes('gzip');
-    if (isGzipped) {
-        return zlibModule.createGunzip();
-    }
-
-    return null;
+    return isGzipped ? zlibModule.createGunzip() : null;
 }
 
 /**
@@ -84,7 +63,7 @@ export function getHttpStream(url, timeoutMs = 60000, redirectCount = 0) {
         const req = client.get(parsedUrl, {
             headers: {
                 'User-Agent': 'FuelFinder-Downloader/1.0',
-                'Accept': 'application/octet-stream, application/zstd, application/gzip, */*'
+                'Accept': 'application/octet-stream, application/gzip, */*'
             },
             timeout: timeoutMs
         }, (res) => {
@@ -114,10 +93,10 @@ export function getHttpStream(url, timeoutMs = 60000, redirectCount = 0) {
 }
 
 /**
- * Downloads a database file (optionally zstd/brotli/gzipped) from a remote URL to targetPath atomically.
+ * Downloads a database file (gzipped or raw) from a remote URL to targetPath atomically.
  * 
  * @param {Object} options
- * @param {string} options.url - Remote URL to download database from (supports .zst, .br, .gz or raw .sqlite)
+ * @param {string} options.url - Remote URL to download database from (supports .gz or raw .sqlite)
  * @param {string} options.targetPath - Destination path for database.sqlite
  * @param {number} [options.timeoutMs=60000] - Download timeout in milliseconds
  * @param {boolean} [options.force=false] - Force download even if target file already exists

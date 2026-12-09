@@ -4,19 +4,20 @@ FROM node:24-alpine
 WORKDIR /app
 
 # Abilita pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 
 # Copia file package e installa solo dipendenze di produzione
-COPY package.json pnpm-lock.yaml* ./
-RUN pnpm install --prod
+COPY --chown=node:node package.json pnpm-lock.yaml* ./
+RUN if [ -f pnpm-lock.yaml ]; then pnpm install --prod --frozen-lockfile; else pnpm install --prod; fi
 
 # Copia il codice del server
-COPY . .
+COPY --chown=node:node . .
 
 ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
 
+USER node
 EXPOSE 3001
 
 CMD ["node", "server.js"]

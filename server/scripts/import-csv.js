@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.join(__dirname, '..', '.env') });
+dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
 dotenv.config();
 
-import { createClient } from '@libsql/client';
-import { initSchema, applyChanges, setLastModified } from './sync/database.js';
-import { processStationsDiff, processPricesDiff, processDeletions } from './sync/processor.js';
+import { createClient } from '../db/sqliteClient.js';
+import { initSchema, applyChanges, setLastModified } from '../services/sync/database.js';
+import { processStationsDiff, processPricesDiff, processDeletions } from '../services/sync/processor.js';
 
-const defaultServerDir = path.join(__dirname);
+const defaultServerDir = path.join(__dirname, '..');
 
 const anagraficaPath = process.argv[2] || path.join(defaultServerDir, 'anagrafica_impianti_attivi.csv');
 const prezziPath = process.argv[3] || path.join(defaultServerDir, 'prezzo_alle_8.csv');

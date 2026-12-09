@@ -7,7 +7,6 @@ let dbClient = null;
 export const setAnalyticsDb = async (db) => {
     if (!db) return;
     dbClient = db;
-    // Crea la tabella se non esiste
     await db.execute(`
         CREATE TABLE IF NOT EXISTS app_analytics (
             date TEXT PRIMARY KEY,
@@ -17,7 +16,6 @@ export const setAnalyticsDb = async (db) => {
         );
     `);
     
-    // Carica dal DB
     const res = await db.execute('SELECT * FROM app_analytics');
     for (const row of res.rows) {
         dailyStats[row.date] = {
@@ -52,7 +50,6 @@ export const analyticsMiddleware = (req, res, next) => {
     const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
     const clientIp = crypto.createHash('sha256').update(ip + today).digest('hex').substring(0, 16);
 
-    // Filtro Bot/Crawler e Test automatizzati
     const userAgent = (req.headers['user-agent'] || '').toLowerCase();
     const isBot = !userAgent || /bot|crawler|spider|crawling|google|bing|yandex|duckduck|slurp|baidu|headless|node-superagent|axios|fetch|curl|wget|postman|insomnia/i.test(userAgent);
     

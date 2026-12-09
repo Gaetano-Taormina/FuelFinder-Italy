@@ -10,7 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 dotenv.config();
 
-import { createClient } from '@libsql/client';
+import { createClient } from './db/sqliteClient.js';
 
 import { modernCompression } from './middlewares/modernCompression.js';
 import { securityHeaders, rateLimiter } from './middlewares/security.js';
@@ -27,10 +27,9 @@ import { setupSitemapRoutes } from './routes/sitemaps.js';
 import { setupSsrRoutes } from './routes/ssr.js';
 import { sitemapService } from './services/sitemapService.js';
 import { StationRepository } from './repositories/stationRepository.js';
-import { slugify } from './utils/seoHelpers.js';
+import { slugify } from './services/seo/helpers.js';
 
 import { downloadDatabase } from './services/dbDownloadService.js';
-import { sync } from './sync/index.js';
 
 // --- GESTIONE ERRORI DI SISTEMA ---
 process.on('uncaughtException', (err) => {
@@ -200,13 +199,9 @@ async function initServer() {
         await setupDatabase();
         await setAnalyticsDb(db);
 
-        // --- REST API ROUTES ---
         setupApiRoutes(app, db);
-
-        // --- SITEMAPS (XML) ---
         setupSitemapRoutes(app);
 
-        // --- FRONTEND STATIC ASSETS (Se presenti in locale o container condiviso) ---
         const clientDistPath = path.join(process.cwd(), 'client', 'dist');
         const rootDistPath = path.join(process.cwd(), 'dist');
         const distPath = fs.existsSync(clientDistPath) ? clientDistPath : rootDistPath;
@@ -261,7 +256,6 @@ async function initServer() {
         isReady = true;
         console.info("✨ [Ready] All subsystems initialized. Server accepting requests.");
 
-        scheduleDailySync();
         scheduleKeepAliveHeartbeat(PORT);
     } catch (e) {
         console.error("❌ [FATAL] Critical error during initialization:", e);
@@ -275,40 +269,9 @@ function scheduleKeepAliveHeartbeat(port) {
     if (process.env.MAINTENANCE_MODE === 'true' || process.env.ENABLE_HEARTBEAT !== 'true') {
         return;
     }
-    const intervalMs = 10 * 60 * 1000; // 10 minuti
+    const intervalMs = 10 * 60 * 1000;
     setInterval(() => {
         const pingUrl = process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${port}`;
-        fetch(`${pingUrl}/healthz`).catch(() => {});
+        fetch(`${pingUrl}/healthz`).catch(err => console.warn('[Heartbeat]', err.message));
     }, intervalMs).unref();
-}
-
-function scheduleDailySync() {
-    const now = new Date();
-    let nextSync = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
-
-    if (now.getTime() >= nextSync.getTime()) {
-        nextSync.setDate(nextSync.getDate() + 1);
-    }
-
-    const delay = nextSync.getTime() - now.getTime();
-    console.info(`⏰ [Cron] Next automatic daily price sync scheduled for: ${nextSync.toLocaleString()}`);
-
-    setTimeout(async () => {
-        console.group('⏰ [Cron] Executing Scheduled Price Update');
-        try {
-            if (process.env.MAINTENANCE_MODE === 'true') {
-                console.warn("Maintenance mode active: skipping scheduled sync.");
-            } else {
-                await sync(db);
-                sitemapService.clearCache();
-                if (ssrController) ssrController.clearCache();
-                console.info("Scheduled update completed successfully (Sitemap and SSR caches invalidated).");
-            }
-        } catch (e) {
-            console.error("Scheduled update error:", e);
-        } finally {
-            console.groupEnd();
-            scheduleDailySync();
-        }
-    }, delay);
 }
