@@ -11,13 +11,18 @@ test.describe('E2E: Navigation & Language & 404', () => {
     await page.goto('/en');
 
     await expect(page).toHaveURL(/.*\/en/);
+
+    // Contenuto inglese osservabile: badge dati reali nell'header (locales/en.js)
+    await expect(page.getByText('Real Ministerial Data')).toBeVisible({ timeout: 10000 });
   });
 
   test('mostra la pagina 404 per route inesistenti', async ({ page }) => {
-    await page.goto('/it/percorso-totalmente-inesistente-xyz');
+    // Le route a 1-2 segmenti (/:lang/:fuel?) sono catturare dalla mappa;
+    // solo i path oltre la struttura noti cadono sulla pagina 404
+    await page.goto('/it/percorso/totalmente/inesistente-xyz');
 
-    // Verifica che l'app gestisca la route senza crash
-    const body = page.locator('body');
-    await expect(body).toBeVisible();
+    // Verifica il contenuto reale della pagina 404 (NotFoundPage.jsx)
+    await expect(page.getByText('Fuel Not Found!')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('404')).toBeVisible();
   });
 });

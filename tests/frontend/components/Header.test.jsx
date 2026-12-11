@@ -9,8 +9,8 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('../../../client/src/components/Sidebar', () => ({
-  default: ({ isOpen, cityName, onClose }) => (
-    <div data-testid="mock-sidebar">
+  default: ({ isOpen, cityName, onClose, langPrefix }) => (
+    <div data-testid="mock-sidebar" data-lang-prefix={langPrefix}>
       Status: {isOpen ? 'Open' : 'Closed'}, City: {cityName}
       <button onClick={onClose} data-testid="btn-close-mock">Close</button>
     </div>
@@ -92,14 +92,18 @@ describe('Header Component', () => {
   it('uses "it" as default language fallback when not resolved', () => {
     useTranslation.mockReturnValue({
       t: (key) => key,
-      i18n: {} 
+      i18n: {}
     });
-    
+
     render(
       <BrowserRouter>
         <Header />
       </BrowserRouter>
     );
     expect(screen.getByRole('banner')).toBeInTheDocument();
+
+    // Con i18n non risolto il langPrefix passato alla Sidebar è 'it'
+    // (il link Esplora della sidebar reale punterebbe a /it/esplora)
+    expect(screen.getByTestId('mock-sidebar')).toHaveAttribute('data-lang-prefix', 'it');
   });
 });

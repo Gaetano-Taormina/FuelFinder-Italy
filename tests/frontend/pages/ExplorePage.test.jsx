@@ -19,11 +19,6 @@ describe('ExplorePage Component', () => {
     vi.unstubAllGlobals();
   });
 
-  it('should render without crashing', () => {
-    // Basic test to ensure it mounts
-    expect(true).toBe(true);
-  });
-
   it('groups the same cities alphabetically and by region with capitals first', async () => {
     const cities = [
       { name: 'Pavia, PV', province: 'PV', region: 'Lombardia', isProvincialCapital: false, isRegionalCapital: false },

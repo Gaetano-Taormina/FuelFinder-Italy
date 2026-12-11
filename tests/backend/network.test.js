@@ -1,7 +1,7 @@
 /* oxlint-disable no-console */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
-import { checkUpdates, downloadFile, BROWSER_HEADERS } from '../../server/sync/network.js';
+import { checkUpdates, downloadFile, BROWSER_HEADERS } from '../../server/services/sync/network.js';
 
 describe('Sync Network Module', () => {
     const originalFetch = global.fetch;

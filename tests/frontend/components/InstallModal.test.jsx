@@ -69,6 +69,7 @@ describe('InstallModal Component', () => {
       fireEvent.click(copyBtn);
     });
 
+    // InstallModal shares the canonical production URL, not the current origin
     expect(mockWriteText).toHaveBeenCalledWith('https://fuelfinder-italia.onrender.com/');
     expect(screen.getByText('install_link_copied')).toBeInTheDocument();
 

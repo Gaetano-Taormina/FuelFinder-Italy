@@ -27,7 +27,7 @@ describe('Sidebar Component', () => {
     fireEvent.click(homeLink);
     expect(handleClose).toHaveBeenCalledTimes(2);
 
-    const overlay = document.querySelector('.fixed.inset-0.bg-slate-900\\/60');
+    const overlay = screen.getByTestId('sidebar-overlay');
     fireEvent.keyDown(overlay, { key: 'Enter', code: 'Enter' });
     expect(handleClose).toHaveBeenCalledTimes(3);
 

@@ -63,12 +63,19 @@ describe('useNominatim Hook', () => {
         expect(data).toHaveLength(1);
     });
 
-    it('clears timeout during clearSuggestions', () => {
+    it('clears pending debounce and suggestions on clearSuggestions', async () => {
         const { result } = renderHook(() => useNominatim());
+
         act(() => {
             result.current.fetchSuggestions('Ro');
             result.current.clearSuggestions();
         });
+
+        await act(async () => {
+            vi.advanceTimersByTime(500);
+        });
+
+        expect(global.fetch).not.toHaveBeenCalled();
         expect(result.current.suggestions).toEqual([]);
     });
 
@@ -93,17 +100,6 @@ describe('useNominatim Hook', () => {
         expect(result.current.suggestions).toEqual([]);
         
         consoleSpy.mockRestore();
-    });
-
-    it('clears timers and suggestions on clearSuggestions', () => {
-        const { result } = renderHook(() => useNominatim());
-        
-        act(() => {
-            result.current.fetchSuggestions('Mil');
-            result.current.clearSuggestions();
-        });
-
-        expect(result.current.suggestions).toEqual([]);
     });
 
     it('searches exact coordinates for query in searchCoords', async () => {
@@ -232,9 +228,14 @@ describe('useNominatim Hook', () => {
             await result.current.searchCoords(`City_${i}`);
         }
         expect(global.fetch).toHaveBeenCalledTimes(105);
+
+        // The first entry was evicted: querying it again must be a cache miss
+        const evicted = await result.current.searchCoords('City_0');
+        expect(evicted).toEqual({ lat: 10, lng: 20 });
+        expect(global.fetch).toHaveBeenCalledTimes(106);
     });
 
-    it('handles AbortError gracefully during fetchSuggestions without resetting suggestions', async () => {
+    it('resolves cleanly on AbortError', async () => {
         const abortErr = new Error('The user aborted a request.');
         abortErr.name = 'AbortError';
         global.fetch.mockRejectedValueOnce(abortErr);
@@ -278,6 +279,10 @@ describe('useNominatim Hook', () => {
 
         const data = await promise2;
         expect(data).toHaveLength(1);
+
+        // The first inflight request must have been aborted by the new search
+        expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true);
+
         if (resolveFirst) {
             resolveFirst({ json: async () => [] });
         }
@@ -298,6 +303,9 @@ describe('useNominatim Hook', () => {
         act(() => {
             result.current.clearSuggestions();
         });
+
+        // The inflight request must have been aborted by clearSuggestions
+        expect(global.fetch.mock.calls[0][1].signal.aborted).toBe(true);
         expect(result.current.suggestions).toEqual([]);
 
         if (resolveInflight) {

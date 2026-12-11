@@ -22,6 +22,11 @@ const suites = {
         args: ['exec', 'playwright', 'test'],
         desc: 'End-to-End Tests in Real Headless Browser (Playwright)'
     },
+    setup: {
+        cmd: 'pnpm',
+        args: ['exec', 'playwright', 'install', 'chromium'],
+        desc: 'Setup: download the Playwright Chromium matching the pinned @playwright/test version'
+    },
     coverage: {
         cmd: 'pnpm',
         args: ['exec', 'vitest', 'run', '--coverage', '--coverage.reporter=text', '--coverage.reporter=json-summary'],
@@ -48,16 +53,26 @@ async function main() {
 
     try {
         if (target === 'all') {
-            console.log(`=== 1/3: ${suites.unit.desc} ===`);
+            console.log(`=== 1/4: ${suites.unit.desc} ===`);
             await runCommand(suites.unit.cmd, suites.unit.args);
 
-            console.log(`\n=== 2/3: ${suites.integration.desc} ===`);
+            console.log(`\n=== 2/4: ${suites.integration.desc} ===`);
             await runCommand(suites.integration.cmd, suites.integration.args);
 
-            console.log(`\n=== 3/3: ${suites.e2e.desc} ===`);
+            console.log(`\n=== 3/4: ${suites.setup.desc} ===`);
+            await runCommand(suites.setup.cmd, suites.setup.args);
+
+            console.log(`\n=== 4/4: ${suites.e2e.desc} ===`);
             await runCommand(suites.e2e.cmd, suites.e2e.args);
 
-            console.log('\n✅ All 3 test suites (Unit, Integration, E2E) completed successfully!\n');
+            console.log('\n✅ All 4 steps (Unit, Integration, Browser Setup, E2E) completed successfully!\n');
+        } else if (target === 'e2e') {
+            console.log(`=== ${suites.setup.desc} ===`);
+            await runCommand(suites.setup.cmd, suites.setup.args);
+
+            console.log(`\n=== Running: ${suites.e2e.desc} ===`);
+            await runCommand(suites.e2e.cmd, suites.e2e.args);
+            console.log(`\n✅ Suite E2E completed successfully!\n`);
         } else if (suites[target]) {
             console.log(`=== Running: ${suites[target].desc} ===`);
             await runCommand(suites[target].cmd, suites[target].args);
@@ -66,7 +81,7 @@ async function main() {
             }
             console.log(`\n✅ Suite ${target.toUpperCase()} completed successfully!\n`);
         } else {
-            console.error(`❌ Invalid target: "${target}". Available: unit, integration, e2e, coverage, all.`);
+            console.error(`❌ Invalid target: "${target}". Available: unit, integration, e2e, coverage, setup, all.`);
             process.exit(1);
         }
     } catch (err) {

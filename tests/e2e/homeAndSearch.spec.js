@@ -23,11 +23,10 @@ test.describe('E2E: Home Page & Search Flow', () => {
   test('permette di selezionare filtri carburante', async ({ page }) => {
     await page.goto('/');
 
-    // Cerca pulsanti filtro carburante (es. Diesel o Benzina o icona filtri)
-    const fuelButton = page.getByRole('button', { name: /diesel|benzina|gpl|metano/i }).first();
-    if (await fuelButton.isVisible()) {
-      await fuelButton.click();
-      await expect(fuelButton).toBeVisible();
-    }
+    // I filtri carburante sono una <select> (#fuel-select in Filters.jsx)
+    const fuelSelect = page.locator('#fuel-select');
+    await expect(fuelSelect).toBeVisible({ timeout: 10000 });
+    await fuelSelect.selectOption('Gasolio');
+    await expect(fuelSelect).toHaveValue('Gasolio');
   });
 });

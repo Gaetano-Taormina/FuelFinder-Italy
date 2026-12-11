@@ -52,18 +52,20 @@ describe('Service Worker Registration Service', () => {
     expect(reg).toBe(mockRegistration);
     expect(registerMock).toHaveBeenCalledWith('/sw.js', { scope: '/' });
 
-    // Trigger updatefound and statechange
-    if (typeof mockRegistration.onupdatefound === 'function') {
-      mockRegistration.onupdatefound();
-      mockRegistration.installing.state = 'installing';
-      if (typeof mockRegistration.installing.onstatechange === 'function') {
-        mockRegistration.installing.onstatechange();
-      }
-      mockRegistration.installing.state = 'installed';
-      if (typeof mockRegistration.installing.onstatechange === 'function') {
-        mockRegistration.installing.onstatechange();
-      }
-    }
+    // Trigger updatefound and statechange (incondizionato: il callback deve essere registrato)
+    expect(typeof mockRegistration.onupdatefound).toBe('function');
+
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    mockRegistration.onupdatefound();
+    mockRegistration.installing.state = 'installing';
+    expect(typeof mockRegistration.installing.onstatechange).toBe('function');
+    mockRegistration.installing.onstatechange();
+
+    // Stato 'installed' con controller presente -> messaggio nuova versione
+    mockRegistration.installing.state = 'installed';
+    mockRegistration.installing.onstatechange();
+    expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('New version available'));
   });
 
   it('handles updatefound when installing worker is null or without controller', async () => {
@@ -83,9 +85,10 @@ describe('Service Worker Registration Service', () => {
     });
 
     await registerServiceWorker();
-    if (typeof mockRegistration.onupdatefound === 'function') {
-      mockRegistration.onupdatefound();
-    }
+
+    // Il callback onupdatefound deve essere registrato anche senza installing worker
+    expect(typeof mockRegistration.onupdatefound).toBe('function');
+    expect(() => mockRegistration.onupdatefound()).not.toThrow();
   });
 
   it('handles registration failure gracefully', async () => {

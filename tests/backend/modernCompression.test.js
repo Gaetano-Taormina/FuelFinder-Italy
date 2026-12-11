@@ -68,9 +68,7 @@ describe('ModernCompression Middleware - 100% Coverage', () => {
         expect(res.headers['content-encoding']).toBe('br');
     });
 
-    it('should compress with zstd when supported by runtime', async () => {
-        if (typeof zlib.zstdCompressSync !== 'function') return;
-
+    it.skipIf(typeof zlib.zstdCompressSync !== 'function')('should compress with zstd when supported by runtime', async () => {
         const app = createTestApp({ threshold: 50 });
         const res = await supertest(app)
             .get('/json')

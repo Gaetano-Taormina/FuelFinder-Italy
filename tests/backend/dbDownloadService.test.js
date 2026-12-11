@@ -27,16 +27,6 @@ describe('dbDownloadService', () => {
                 const gzipped = zlib.gzipSync(SQLITE_SAMPLE);
                 res.writeHead(200, { 'Content-Type': 'application/gzip' });
                 res.end(gzipped);
-            } else if (req.url === '/database.sqlite.zst') {
-                const zstdCompressed = typeof zlib.zstdCompressSync === 'function' 
-                    ? zlib.zstdCompressSync(SQLITE_SAMPLE)
-                    : zlib.gzipSync(SQLITE_SAMPLE);
-                res.writeHead(200, { 'Content-Type': 'application/zstd' });
-                res.end(zstdCompressed);
-            } else if (req.url === '/database.sqlite.br') {
-                const brotliCompressed = zlib.brotliCompressSync(SQLITE_SAMPLE);
-                res.writeHead(200, { 'Content-Type': 'application/x-brotli' });
-                res.end(brotliCompressed);
             } else if (req.url === '/gzip-header-custom-url') {
                 const gzipped = zlib.gzipSync(SQLITE_SAMPLE);
                 res.writeHead(200, { 'Content-Type': 'application/x-gzip' });
@@ -110,29 +100,16 @@ describe('dbDownloadService', () => {
     });
 
     describe('getDecompressor', () => {
-        it('identifies zstd, brotli, and gzip streams accurately', () => {
+        it('identifies gzip streams and ignores other formats (only .gz artifacts are published)', () => {
             expect(getDecompressor('')).toBeNull();
-            expect(getDecompressor('https://example.com/db.zst')).not.toBeNull();
-            expect(getDecompressor('https://example.com/db.br')).not.toBeNull();
             expect(getDecompressor('https://example.com/db.gz')).not.toBeNull();
             expect(getDecompressor('relative-db.gz')).not.toBeNull();
             expect(getDecompressor('https://example.com/db.sqlite')).toBeNull();
-            expect(getDecompressor('https://example.com/data', '', 'zstd')).not.toBeNull();
-            expect(getDecompressor('https://example.com/data', '', 'br')).not.toBeNull();
             expect(getDecompressor('https://example.com/data', '', 'gzip')).not.toBeNull();
-        });
-
-        it('handles missing brotli decompression in runtime', () => {
-            const mockZlib = { createBrotliDecompress: undefined };
-            expect(getDecompressor('https://example.com/db.br', '', '', mockZlib)).toBeNull();
-        });
-
-        it('throws helpful error if zstd is requested but not supported in runtime', () => {
-            const mockZlib = { createZstdDecompress: undefined };
-            expect(() => getDecompressor('https://example.com/db.zst', '', '', mockZlib)).toThrow('Node.js >= 22');
-            
-            const mockZlib2 = { createZstdDecompress: () => undefined };
-            expect(() => getDecompressor('https://example.com/db.zst', '', '', mockZlib2)).toThrow('Node.js >= 22');
+            expect(getDecompressor('https://example.com/db.zst')).toBeNull();
+            expect(getDecompressor('https://example.com/db.br')).toBeNull();
+            expect(getDecompressor('https://example.com/data', '', 'zstd')).toBeNull();
+            expect(getDecompressor('https://example.com/data', '', 'br')).toBeNull();
         });
     });
 
@@ -226,37 +203,6 @@ describe('dbDownloadService', () => {
             expect(fs.existsSync(targetPath)).toBe(true);
             expect(validateSqliteHeader(targetPath)).toBe(true);
             expect(fs.statSync(targetPath).size).toBe(SQLITE_SAMPLE.length);
-        });
-
-        it('downloads and decompresses zstd SQLite file', async () => {
-            const targetPath = path.join(tempDir, 'downloaded_zstd.sqlite');
-            const result = await downloadDatabase({
-                url: `${serverUrl}/database.sqlite.zst`,
-                targetPath
-            });
-
-            if (typeof zlib.createZstdDecompress === 'function') {
-                expect(result.success).toBe(true);
-                expect(result.downloaded).toBe(true);
-                expect(fs.existsSync(targetPath)).toBe(true);
-                expect(validateSqliteHeader(targetPath)).toBe(true);
-            } else {
-                expect(result.success).toBe(false);
-                expect(result.error).toContain('Node.js >= 22');
-            }
-        });
-
-        it('downloads and decompresses brotli SQLite file', async () => {
-            const targetPath = path.join(tempDir, 'downloaded_brotli.sqlite');
-            const result = await downloadDatabase({
-                url: `${serverUrl}/database.sqlite.br`,
-                targetPath
-            });
-
-            expect(result.success).toBe(true);
-            expect(result.downloaded).toBe(true);
-            expect(fs.existsSync(targetPath)).toBe(true);
-            expect(validateSqliteHeader(targetPath)).toBe(true);
         });
 
         it('downloads gzip with Content-Type gzip even without .gz extension', async () => {

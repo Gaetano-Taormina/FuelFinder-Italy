@@ -224,7 +224,7 @@ describe('RoutePanel Component', () => {
     expect(screen.queryByText('share_copied')).not.toBeInTheDocument();
   });
 
-  it('generates share URL with station comune in english', () => {
+  it('generates share URL with station comune in italian', () => {
     const writeTextMock = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },

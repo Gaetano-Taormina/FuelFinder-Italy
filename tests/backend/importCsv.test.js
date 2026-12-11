@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const importScript = path.join(repoRoot, 'server', 'import-csv.js');
+const importScript = path.join(repoRoot, 'server', 'scripts', 'import-csv.js');
 
 const runImport = (tempDir, stationRows, priceRows) => {
     const stationsCsv = path.join(tempDir, 'stations.csv');

@@ -5,6 +5,13 @@ import MapArea, { RouteLayer } from '../../../client/src/components/MapArea';
 
 let mockStationsState = {};
 
+// Cattura handler e icone costruite dai componenti mockati (osservabili nei test)
+const captured = vi.hoisted(() => ({
+  tileHandler: null,
+  clusterIcons: null,
+  maps: []
+}));
+
 vi.mock('../../../client/src/context/StationsContext', () => ({
   useStations: () => mockStationsState
 }));
@@ -16,11 +23,9 @@ vi.mock('../../../client/src/hooks/useDistance', () => ({
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }) => <div data-testid="map-container">{children}</div>,
   TileLayer: ({ eventHandlers }) => {
-    // Test tileloadstart event
+    // Cattura l'handler tileloadstart per asserzioni osservabili nei test
     if (eventHandlers && eventHandlers.tileloadstart) {
-      const dummyTile = { setAttribute: vi.fn() };
-      eventHandlers.tileloadstart({ tile: dummyTile });
-      eventHandlers.tileloadstart({});
+      captured.tileHandler = eventHandlers.tileloadstart;
     }
     return <div data-testid="tile-layer" />;
   },
@@ -41,10 +46,14 @@ vi.mock('react-leaflet', () => ({
       {JSON.stringify(data)}
     </div>
   ),
-  useMap: () => ({
-    flyTo: vi.fn(),
-    invalidateSize: vi.fn()
-  }),
+  useMap: () => {
+    const mapInstance = {
+      flyTo: vi.fn(),
+      invalidateSize: vi.fn()
+    };
+    captured.maps.push(mapInstance);
+    return mapInstance;
+  },
   useMapEvents: (handlers) => {
     // Simulate click event
     if (handlers && handlers.click) {
@@ -58,7 +67,7 @@ vi.mock('react-leaflet', () => ({
 vi.mock('react-leaflet-cluster', () => ({
   default: ({ children, iconCreateFunction }) => {
     if (iconCreateFunction) {
-      // Test cluster icon function with best price and without
+      // Cattura le icone cluster (best-price e normale) per asserzioni osservabili
       const dummyClusterBest = {
         getAllChildMarkers: () => [{ options: { icon: { options: { isBestPrice: true } } } }],
         getChildCount: () => 5
@@ -67,8 +76,10 @@ vi.mock('react-leaflet-cluster', () => ({
         getAllChildMarkers: () => [{ options: { icon: { options: { isBestPrice: false } } } }],
         getChildCount: () => 3
       };
-      iconCreateFunction(dummyClusterBest);
-      iconCreateFunction(dummyClusterNormal);
+      captured.clusterIcons = {
+        best: iconCreateFunction(dummyClusterBest),
+        normal: iconCreateFunction(dummyClusterNormal)
+      };
     }
     return <div data-testid="cluster-group">{children}</div>;
   }
@@ -91,6 +102,9 @@ describe('MapArea Component & RouteLayer', () => {
       setLocationStr: vi.fn(),
       setSelectedStation: vi.fn()
     };
+    captured.tileHandler = null;
+    captured.clusterIcons = null;
+    captured.maps = [];
   });
 
   it('renders prompt overlay when userPos is null', () => {
@@ -98,11 +112,17 @@ describe('MapArea Component & RouteLayer', () => {
     expect(getByText('map_prompt')).toBeDefined();
   });
 
-  it('renders loader overlay when loading is true and userPos is present', () => {
+  it('renders the loading overlay when loading is true and userPos is present', () => {
     mockStationsState.userPos = { lat: 41.9, lng: 12.5, type: 'gps' };
     mockStationsState.loading = true;
-    const { getByTestId } = render(<MapArea />);
+    const { container, getByTestId, queryByText } = render(<MapArea />);
     expect(getByTestId('map-container')).toBeDefined();
+
+    // Nel ramo loading (userPos presente) è presente l'svg animate-pulse del loader
+    const loaderSvgPath = container.querySelector('svg path[d^="M9 20l-5.447"]');
+    expect(loaderSvgPath).not.toBeNull();
+    // e NON il prompt per la posizione mancante
+    expect(queryByText('map_prompt')).toBeNull();
   });
 
   it('renders station markers, popups, and handles station clicks', () => {
@@ -126,6 +146,33 @@ describe('MapArea Component & RouteLayer', () => {
     expect(mockStationsState.setSelectedStation).toHaveBeenCalled();
   });
 
+  it('sets fetchpriority high on tiles at tileloadstart', () => {
+    render(<MapArea />);
+    expect(captured.tileHandler).toBeTypeOf('function');
+
+    const dummyTile = { setAttribute: vi.fn() };
+    captured.tileHandler({ tile: dummyTile });
+    expect(dummyTile.setAttribute).toHaveBeenCalledWith('fetchpriority', 'high');
+
+    // Un evento senza tile non deve lanciare errori
+    expect(() => captured.tileHandler({})).not.toThrow();
+  });
+
+  it('builds the best-price cluster icon with amber highlight and correct count', () => {
+    render(<MapArea />);
+    expect(captured.clusterIcons).not.toBeNull();
+
+    // Cluster con stazione best-price: evidenza ambra e numero figli
+    expect(captured.clusterIcons.best.options.className).toBe('custom-cluster-icon');
+    expect(captured.clusterIcons.best.options.html).toContain('bg-amber-500/90');
+    expect(captured.clusterIcons.best.options.html).toContain('>5</span>');
+
+    // Cluster normale: colore blu di default
+    expect(captured.clusterIcons.normal.options.className).toBe('custom-cluster-icon');
+    expect(captured.clusterIcons.normal.options.html).toContain('bg-blue-600/90');
+    expect(captured.clusterIcons.normal.options.html).toContain('>3</span>');
+  });
+
   describe('RouteLayer Subcomponent', () => {
     it('returns null if geometry is null', () => {
       const { container } = render(<RouteLayer geometry={null} isFallback={false} />);
@@ -140,21 +187,24 @@ describe('MapArea Component & RouteLayer', () => {
       expect(layers[0].getAttribute('data-style')).not.toContain('dashArray');
     });
 
-    it('cleans up map timer on unmount', () => {
+    it('calls map.invalidateSize after the fix timer and cleans it up on unmount', () => {
       vi.useFakeTimers();
       const { unmount } = render(<MapArea />);
-      vi.advanceTimersByTime(350);
-      unmount();
-      vi.useRealTimers();
-    });
+      const mapInstance = captured.maps[0];
+      expect(mapInstance).toBeDefined();
 
-    it('handles memo comparison when re-rendering RouteLayer', () => {
-      const geom1 = { type: 'LineString', coordinates: [[12.5, 41.9], [12.6, 42.0]] };
-      const geom2 = { type: 'LineString', coordinates: [[12.5, 41.9], [12.7, 42.1]] };
-      const { rerender } = render(<RouteLayer geometry={geom1} isFallback={false} />);
-      rerender(<RouteLayer geometry={geom1} isFallback={false} />);
-      rerender(<RouteLayer geometry={geom2} isFallback={false} />);
-      rerender(<RouteLayer geometry={geom2} isFallback={true} />);
+      // Prima del timer la mappa non è ancora stata fixata
+      expect(mapInstance.invalidateSize).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(350);
+      expect(mapInstance.invalidateSize).toHaveBeenCalledTimes(1);
+
+      // Dopo l'unmount il timer è ripulito: nessuna chiamata aggiuntiva
+      unmount();
+      vi.advanceTimersByTime(1000);
+      expect(mapInstance.invalidateSize).toHaveBeenCalledTimes(1);
+
+      vi.useRealTimers();
     });
   });
 });

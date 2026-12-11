@@ -56,7 +56,16 @@ describe('Backend Server API - Cache Management', () => {
             promises.push(controller.getStations(currentReq, res, next));
         }
         await Promise.all(promises);
-        
+
         expect(res.json).toHaveBeenCalled();
+
+        const callsAfterFill = controller.stationService.getStationsNearby.mock.calls.length;
+
+        // Re-request the first key: the cache exceeded MAX_CACHE_SIZE, so the
+        // oldest half (including this key) must have been evicted and the
+        // service must be queried again.
+        const firstReq = { ...req, query: { ...req.query, lng: String(15.0) } };
+        await controller.getStations(firstReq, res, next);
+        expect(controller.stationService.getStationsNearby).toHaveBeenCalledTimes(callsAfterFill + 1);
     });
 });

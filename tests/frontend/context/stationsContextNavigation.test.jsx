@@ -16,6 +16,7 @@ const TestNavConsumer = () => {
   return (
     <div>
       <div data-testid="routeData">{routeData ? routeData.distance : 'null'}</div>
+      <div data-testid="routeIsFallback">{routeData ? String(Boolean(routeData.isFallback)) : 'null'}</div>
       
       <button onClick={() => setUserPos({ lat: 41, lng: 12 })}>Set Pos</button>
       <button onClick={() => setSelectedStation({ lat: 42, lng: 13 })}>Set Selected Station</button>
@@ -107,8 +108,12 @@ describe('StationsContext - Navigation & OSRM Routing', () => {
     });
 
     await waitFor(() => {
-      expect(consoleSpy).toHaveBeenCalled();
+      expect(screen.getByTestId('routeIsFallback').textContent).toBe('true');
+      expect(Number(screen.getByTestId('routeData').textContent)).toBeGreaterThan(0);
     }, { interval: 5 });
+
+    // Secondary check: the OSRM failure is logged
+    expect(consoleSpy).toHaveBeenCalledWith('OSRM Fetch Error:', expect.any(Error));
 
     consoleSpy.mockRestore();
   });
@@ -134,8 +139,11 @@ describe('StationsContext - Navigation & OSRM Routing', () => {
       await vi.advanceTimersByTimeAsync(4000);
     });
 
+    expect(screen.getByTestId('routeIsFallback').textContent).toBe('true');
+    expect(Number(screen.getByTestId('routeData').textContent)).toBeGreaterThan(0);
+
+    // Secondary check: the OSRM failure is logged
     expect(consoleSpy).toHaveBeenCalledWith('OSRM Fetch Error:', expect.any(Error));
-    expect(screen.getByTestId('routeData').textContent).not.toBe('null');
     consoleSpy.mockRestore();
   });
 
@@ -163,8 +171,11 @@ describe('StationsContext - Navigation & OSRM Routing', () => {
       await vi.advanceTimersByTimeAsync(4000);
     });
 
+    expect(screen.getByTestId('routeIsFallback').textContent).toBe('true');
+    expect(Number(screen.getByTestId('routeData').textContent)).toBeGreaterThan(0);
+
+    // Secondary check: the OSRM failure is logged
     expect(consoleSpy).toHaveBeenCalledWith('OSRM Fetch Error:', expect.any(Error));
-    expect(screen.getByTestId('routeData').textContent).not.toBe('null');
     consoleSpy.mockRestore();
   });
 

@@ -79,7 +79,7 @@ describe('SearchPanel Component - Test Comportamentale', () => {
     expect(screen.queryByText(/su/i)).not.toBeInTheDocument();
   });
 
-  it('previene il submit standard del form', () => {
+  it('espone il toolname WebMCP e il submit con input vuoto non provoca ricerche né navigazione', () => {
     vi.spyOn(StationsContext, 'useStations').mockReturnValue({
       stations: [],
       totalStations: 0
@@ -93,7 +93,14 @@ describe('SearchPanel Component - Test Comportamentale', () => {
 
     const form = screen.getByRole('form');
     expect(form).toBeInTheDocument();
+    // Requisito WebMCP: il form espone il toolname e la descrizione
     expect(form).toHaveAttribute('toolname', 'search_fuel_stations');
+    expect(form).toHaveAttribute('tooldescription', 'Cerca i prezzi dei distributori di carburante più economici in Italia per posizione, raggio e tipo di carburante');
+
+    // Il submit (gestito con preventDefault nel componente) non innesca
+    // navigazioni né ricerche: nessun cambio di URL e stato invariato
     fireEvent.submit(form);
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByText('I dati sono pronti.')).toBeInTheDocument();
   });
 });

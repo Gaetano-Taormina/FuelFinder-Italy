@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parsePipeDelimitedStream } from '../../server/sync/nativeParser.js';
+import { parsePipeDelimitedStream } from '../../server/services/sync/nativeParser.js';
 
 describe('NativeParser Unit Tests - 100% Coverage', () => {
     const tmpFile = path.join(process.cwd(), 'tests', 'temp_parser_test.csv');
@@ -24,7 +24,7 @@ describe('NativeParser Unit Tests - 100% Coverage', () => {
         if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
     });
 
-    it('correctly parses pipe-delimited file skipping headers and empty lines with progress reporting', async () => {
+    it('correctly parses pipe-delimited file skipping headers and empty lines', async () => {
         const rows = [];
         const count = await parsePipeDelimitedStream(tmpFile, (cols) => {
             rows.push(cols);

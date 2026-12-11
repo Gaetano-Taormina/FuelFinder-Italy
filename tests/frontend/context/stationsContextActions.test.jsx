@@ -10,7 +10,8 @@ const TestActionsConsumer = () => {
   const {
     stations, totalStations,
     fuelType, setFuelType,
-    setUserPos, setSelectedStation
+    setUserPos, setSelectedStation,
+    selectedStation, routeData, locationStr
   } = useStations();
 
   const location = useLocation();
@@ -21,6 +22,9 @@ const TestActionsConsumer = () => {
       <div data-testid="searchParamFuel">{location.pathname.split('/').pop()}</div>
       <div data-testid="stationsCount">{stations.length}</div>
       <div data-testid="totalStations">{totalStations}</div>
+      <div data-testid="selectedStationId">{selectedStation ? selectedStation.id : 'null'}</div>
+      <div data-testid="routeData">{routeData ? String(routeData.distance) : 'null'}</div>
+      <div data-testid="locationStr">{locationStr}</div>
       
       <button onClick={() => setFuelType('Gasolio')}>Set Gasolio</button>
       <button onClick={() => setFuelType('Idrogeno')}>Set Idrogeno</button>
@@ -205,7 +209,7 @@ describe('StationsContext - Fuel Actions & Data Fetching', () => {
 
   it('throws exception if response is not ok', async () => {
     global.fetch = vi.fn().mockResolvedValueOnce({ ok: false });
-    
+
     renderWithProvider(['/it/']);
 
     act(() => {
@@ -215,6 +219,13 @@ describe('StationsContext - Fuel Actions & Data Fetching', () => {
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalled();
     }, { interval: 5 });
+
+    // The fetch failed: state must remain untouched
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId('stationsCount').textContent).toBe('0');
+    expect(screen.getByTestId('totalStations').textContent).toBe('0');
   });
 
   it('throws exception if response content-type is not JSON', async () => {
@@ -233,6 +244,13 @@ describe('StationsContext - Fuel Actions & Data Fetching', () => {
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalled();
     }, { interval: 5 });
+
+    // The response was rejected: state must remain untouched
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.getByTestId('stationsCount').textContent).toBe('0');
+    expect(screen.getByTestId('totalStations').textContent).toBe('0');
   });
 
   it('accepts response if content-type header is missing or empty', async () => {
@@ -268,20 +286,25 @@ describe('StationsContext - Fuel Actions & Data Fetching', () => {
     renderWithProvider(['/it/']);
 
     expect(registeredTools['search_fuel_stations']).toBeDefined();
+    expect(registeredTools['filter_fuel_type']).toBeDefined();
+    expect(registeredTools['get_station_directions']).toBeDefined();
+
+    // filter_fuel_type must apply the fuel to the context state
     await act(async () => {
-      const res = await registeredTools['search_fuel_stations'].execute({
+      await registeredTools['filter_fuel_type'].execute({ fuelType: 'Metano' });
+    });
+    expect(screen.getByTestId('fuelType').textContent).toBe('Metano');
+
+    // search_fuel_stations must apply the location search to the context state
+    await act(async () => {
+      await registeredTools['search_fuel_stations'].execute({
         location: 'Torino',
         fuelType: 'GPL',
         radius: 10,
         serviceType: '0'
       });
-      expect(res.location).toBe('Torino');
     });
-
-    await act(async () => {
-      const res = await registeredTools['filter_fuel_type'].execute({ fuelType: 'Metano' });
-      expect(res.selectedFuel).toBe('Metano');
-    });
+    expect(screen.getByTestId('locationStr').textContent).toBe('Torino');
 
     await act(async () => {
       const res = await registeredTools['get_station_directions'].execute({
@@ -295,10 +318,17 @@ describe('StationsContext - Fuel Actions & Data Fetching', () => {
 
   it('setSelectedStation updates and clears selected station and route data', () => {
     renderWithProvider(['/it/']);
+
     act(() => {
       fireEvent.click(screen.getByText('Set Station'));
+    });
+    expect(screen.getByTestId('selectedStationId').textContent).toBe('10');
+
+    act(() => {
       fireEvent.click(screen.getByText('Clear Station'));
     });
+    expect(screen.getByTestId('selectedStationId').textContent).toBe('null');
+    expect(screen.getByTestId('routeData').textContent).toBe('null');
   });
 });
 

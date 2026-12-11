@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
-import { ApiController } from '../../server/controllers/apiController.js';
+import { ApiController, nextTwelveHourBoundary } from '../../server/controllers/apiController.js';
 
 let app;
 
@@ -41,7 +41,7 @@ describe('Backend Server API - Cities', () => {
         const controller = new ApiController({});
         
         const req = { query: { slug: 'roma' } };
-        const res = { json: () => { throw new Error('Simulated error'); } };
+        const res = { setHeader: vi.fn(), json: () => { throw new Error('Simulated error'); } };
         const next1 = vi.fn();
         const next2 = vi.fn();
         
@@ -86,5 +86,36 @@ describe('Backend Server API - Cities', () => {
         const resMock = { status: vi.fn().mockReturnThis(), json: vi.fn() };
         controller.validateCity({}, resMock, vi.fn());
         expect(resMock.status).toHaveBeenCalledWith(400);
+    });
+
+    it('serves /api/cities with an Expires header on a 12h boundary (00:00/12:00 Europe/Rome)', async () => {
+        const res = await request(app).get('/api/cities');
+        expect(res.headers['expires']).toBeDefined();
+        const expires = new Date(res.headers['expires']);
+        const expiresRomeHour = Number(
+            new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: 'numeric', hour12: false })
+                .formatToParts(expires).find(p => p.type === 'hour').value
+        );
+        expect([0, 12]).toContain(expiresRomeHour % 24);
+    });
+});
+
+describe('nextTwelveHourBoundary', () => {
+    it('returns 12:00 Europe/Rome for a morning instant (summer, UTC+2)', () => {
+        // 2025-07-15T09:00:00Z = 11:00 a Roma → scade alle 12:00 locali = 10:00Z
+        const boundary = nextTwelveHourBoundary(new Date('2025-07-15T09:00:00Z'));
+        expect(boundary.toISOString()).toBe('2025-07-15T10:00:00.000Z');
+    });
+
+    it('returns next 00:00 Europe/Rome for an afternoon instant (summer, UTC+2)', () => {
+        // 2025-07-15T13:00:00Z = 15:00 a Roma → scade a mezzanotte locali = 22:00Z
+        const boundary = nextTwelveHourBoundary(new Date('2025-07-15T13:00:00Z'));
+        expect(boundary.toISOString()).toBe('2025-07-15T22:00:00.000Z');
+    });
+
+    it('handles the winter offset (UTC+1)', () => {
+        // 2025-01-15T10:00:00Z = 11:00 a Roma → scade alle 12:00 locali = 11:00Z
+        const boundary = nextTwelveHourBoundary(new Date('2025-01-15T10:00:00Z'));
+        expect(boundary.toISOString()).toBe('2025-01-15T11:00:00.000Z');
     });
 });

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { processStationsDiff, processPricesDiff, processDeletions } from '../../server/sync/processor.js';
+import { processStationsDiff, processPricesDiff, processDeletions } from '../../server/services/sync/processor.js';
 
 describe('Sync Processor', () => {
     let tempDir;
@@ -125,7 +125,7 @@ line2
         expect(syncOps.deletePrices[0]).toEqual([1, "Benzina", 1]);
     });
 
-    it('handles large files displaying progress and yielding event loop', async () => {
+    it('handles large files displaying progress', async () => {
         let csvContent = `line1\nline2\n`;
         for (let i = 1; i <= 2050; i++) {
             csvContent += `${i}|Gestore|Bandiera|Self|Nome|Indirizzo|Comune|Provincia|45.0|9.0\n`;

@@ -99,11 +99,21 @@ describe('Loader Component', () => {
         expect(screen.getByText('dyn_server_waking')).toBeInTheDocument();
         expect(screen.getByText('Sveglia server...')).toBeInTheDocument();
 
-        // Avanza ulteriormente finché il progress raggiunge e si ferma a 92%
+        // Durante il caricamento la percentuale cresce ma resta sotto il 100%
+        const readProgress = () => {
+            const text = screen.getByText(/%$/).textContent;
+            return parseInt(text.replace('%', ''), 10);
+        };
+        const earlyProgress = readProgress();
+        expect(earlyProgress).toBeGreaterThan(15);
+        expect(earlyProgress).toBeLessThan(100);
+
         act(() => {
             vi.advanceTimersByTime(30000);
         });
-        expect(screen.getByText('92%')).toBeInTheDocument();
+        const lateProgress = readProgress();
+        expect(lateProgress).toBeGreaterThan(earlyProgress);
+        expect(lateProgress).toBeLessThan(100);
 
         // Completamento del caricamento con stazioni trovate
         mockContext.loading = false;

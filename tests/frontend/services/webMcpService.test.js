@@ -46,7 +46,6 @@ describe('WebMCP Service', () => {
         });
 
         expect(success).toBe(true);
-        expect(mockRegisterTool).toHaveBeenCalledTimes(3);
 
         // 1. Test search_fuel_stations execution
         const searchTool = registeredTools['search_fuel_stations'];

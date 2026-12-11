@@ -3,9 +3,9 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import { SitemapService } from '../../server/services/sitemapService.js';
-import { SeoService } from '../../server/services/seoService.js';
+import { SeoService, seoService } from '../../server/services/seoService.js';
 import { SsrController } from '../../server/controllers/ssrController.js';
-import { slugify, escapeXml, getSafeHost } from '../../server/utils/seoHelpers.js';
+import { slugify, escapeXml, getSafeHost } from '../../server/services/seo/helpers.js';
 import { setupSitemapRoutes } from '../../server/routes/sitemaps.js';
 import { seoRedirectMiddleware } from '../../server/middlewares/seoRedirect.js';
 import { StationRepository } from '../../server/repositories/stationRepository.js';
@@ -79,7 +79,9 @@ describe('Sitemap Service & Controller', () => {
         expect(xmlHost1).not.toBe(xmlHost2);
 
         service.clearCache();
-        expect(service.cacheByHost.size).toBe(0);
+        const xmlAfterClear = service.getIndexSitemap('https://host1.com');
+        expect(xmlAfterClear).toContain('<sitemapindex');
+        expect(xmlAfterClear).toContain('https://host1.com');
     });
 
     it('serves sitemap routes through express', async () => {
@@ -447,12 +449,39 @@ describe('SEO Service & SSR Controller', () => {
         expect(meta.desc).toBe('');
     });
 
-    it('clears SSR htmlCache on clearCache invocation', () => {
+    it('clears SSR cache on clearCache invocation and regenerates the page', async () => {
         const controller = new SsrController(() => null);
-        controller.htmlCache.set('test_key', '<html>cached</html>');
-        expect(controller.htmlCache.size).toBe(1);
+        const injectSpy = vi.spyOn(seoService, 'injectSeoIntoHtml');
+
+        const makeReq = () => ({
+            path: '/',
+            protocol: 'http',
+            headers: {},
+            socket: { remoteAddress: '127.0.0.1' },
+            get: () => 'localhost:3000'
+        });
+        const makeRes = () => ({
+            setHeader: vi.fn(),
+            status: vi.fn().mockReturnThis(),
+            send: vi.fn(),
+            end: vi.fn()
+        });
+
+        // Prima richiesta: la pagina viene generata
+        await controller.handleSsrRequest(makeReq(), makeRes());
+        expect(injectSpy).toHaveBeenCalledTimes(1);
+
+        // Seconda richiesta: servita dalla cache, nessuna rigenerazione
+        await controller.handleSsrRequest(makeReq(), makeRes());
+        expect(injectSpy).toHaveBeenCalledTimes(1);
+
         controller.clearCache();
-        expect(controller.htmlCache.size).toBe(0);
+
+        // Dopo clearCache la pagina viene rigenerata da zero
+        await controller.handleSsrRequest(makeReq(), makeRes());
+        expect(injectSpy).toHaveBeenCalledTimes(2);
+
+        injectSpy.mockRestore();
     });
 
     it('filters language and fuel sitemaps dynamically with activeCities and activeCityFuels', () => {
@@ -607,14 +636,23 @@ describe('SEO Service & SSR Controller', () => {
         expect(nullCombos).toEqual([]);
     });
 
-    it('bounds host cache in SitemapService to maximum 10 entries', () => {
+    it('bounds host cache in SitemapService and regenerates evicted hosts', () => {
         const service = new SitemapService();
+        const firstHost = 'https://host0.example.com';
+        const xmlFirst = service.getIndexSitemap(firstHost);
+        expect(xmlFirst).toContain('<sitemapindex');
+        expect(xmlFirst).toContain(firstHost);
+
+        // Richieste per più host del limite: il primo host deve essere evetto
         for (let i = 1; i <= 15; i++) {
-            service.getHostCache(`https://host${i}.example.com`);
+            service.getIndexSitemap(`https://host${i}.example.com`);
         }
-        expect(service.cacheByHost.size).toBe(10);
-        expect(service.cacheByHost.has('https://host1.example.com')).toBe(false);
-        expect(service.cacheByHost.has('https://host15.example.com')).toBe(true);
+
+        // Ri-richiesta del primo host: rigenerato correttamente (contenuto valido e identico)
+        const xmlRegenerated = service.getIndexSitemap(firstHost);
+        expect(xmlRegenerated).toBe(xmlFirst);
+        expect(xmlRegenerated).toContain('<sitemapindex');
+        expect(xmlRegenerated).toContain(firstHost);
     });
 });
 
