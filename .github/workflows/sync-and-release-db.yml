@@ -1,15 +1,12 @@
 name: Daily Database Build & Release
 
 on:
-  # Suspended:
-  # schedule:
-  #   # Runs at 07:15 UTC (09:15 CEST Summer) right after MIMIT publishes 09:00 data
-  #   - cron: '15 7 * * *'
-  #   # Runs at 08:15 UTC (09:15 CET Winter)
-  #   - cron: '15 8 * * *'
+  schedule:
+    # Runs at 07:15 UTC (09:15 CEST Summer) right after MIMIT publishes 09:00 data
+    - cron: '15 7 * * *'
+    # Runs at 08:15 UTC (09:15 CET Winter)
+    - cron: '15 8 * * *'
   workflow_dispatch:
-  # repository_dispatch:
-  #   types: [sync-db, trigger-sync]
 
 concurrency:
   group: sync-and-release-db
@@ -17,32 +14,16 @@ concurrency:
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 jobs:
   build-and-publish-db:
-    name: Build, Attest & Publish Database
+    name: Build & Publish Database
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Checkout, pnpm & Node setup
+        uses: ./.github/actions/setup-node-pnpm
 
       - name: Download CSV files with optimized curl (parallel)
         run: |
@@ -60,34 +41,21 @@ jobs:
           test -s server/prezzo_alle_8.csv
 
       - name: Import CSV files into SQLite DB
-        run: node server/import-csv.js server/anagrafica_impianti_attivi.csv server/prezzo_alle_8.csv
+        run: node server/scripts/import-csv.js server/anagrafica_impianti_attivi.csv server/prezzo_alle_8.csv
 
-      - name: Compress SQLite Database (Zstandard & Gzip)
+      - name: Compress SQLite Database (Gzip)
         run: |
-          zstd -19 -q -c server/database.sqlite > server/database.sqlite.zst
           gzip -9 -c server/database.sqlite > server/database.sqlite.gz
           echo "Original size: $(du -h server/database.sqlite | cut -f1)"
-          echo "Zstandard size: $(du -h server/database.sqlite.zst | cut -f1)"
-          echo "Gzipped size:  $(du -h server/database.sqlite.gz | cut -f1)"
-
-      - name: Generate Database Release Attestation
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: |
-            server/database.sqlite.zst
-            server/database.sqlite.gz
-            server/database.sqlite
+          echo "Gzipped size: $(du -h server/database.sqlite.gz | cut -f1)"
 
       - name: Upload Database to GitHub Release (latest-data)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-data
           name: "Latest MIMIT Fuel Database"
-          body: "Automated SQLite snapshot compiled from MIMIT Open Data (Zstandard & Gzip formats)."
-          files: |
-            server/database.sqlite.zst
-            server/database.sqlite.gz
-            server/database.sqlite
+          body: "Automated SQLite snapshot compiled from MIMIT Open Data (Gzip format)."
+          files: server/database.sqlite.gz
           draft: false
           prerelease: false
         env:

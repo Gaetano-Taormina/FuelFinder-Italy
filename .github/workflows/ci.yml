@@ -12,37 +12,21 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
-  attestations: write
 
 jobs:
   validate-and-build:
-    name: Lint, Security, Test & Attest Build
+    name: Lint, Security, Test & Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    
+
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
-
-    - name: Install pnpm
-      uses: pnpm/action-setup@v4
-      with:
-        run_install: false
-
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '24'
-        cache: 'pnpm'
-
-    - name: Install dependencies
-      run: pnpm install --frozen-lockfile
+    - name: Checkout, pnpm & Node setup
+      uses: ./.github/actions/setup-node-pnpm
 
     - name: Run Linter (Oxlint)
       run: pnpm run lint
 
-    - name: Run Security Audit (CodeQL & Supply Chain)
+    - name: Run Security Audit (Static Scan & Supply Chain)
       run: pnpm run security
 
     - name: Run Tests & Coverage
@@ -51,31 +35,11 @@ jobs:
     - name: Run Production Build
       run: pnpm run build
 
-    - name: Generate Build Attestation
-      uses: actions/attest-build-provenance@v2
-      with:
-        subject-path: 'client/dist/'
-
-    - name: Upload Coverage Report
-      uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: coverage-report
-        path: tests/coverage/
-        retention-days: 7
-
-    - name: Upload Build Artifacts
-      uses: actions/upload-artifact@v4
-      with:
-        name: build-dist
-        path: client/dist/
-        retention-days: 7
-
     - name: Trigger Render Deploy on CI Success
-      if: github.ref == 'refs/heads/publication' && success() && github.event_name == 'push'
+      if: github.ref == 'refs/heads/publication' && github.event_name == 'push'
       run: |
         if [ -n "${{ secrets.RENDER_DEPLOY_HOOK }}" ]; then
-          echo "🚀 CI passed with 100% success. Triggering Render production deployment..."
+          echo "🚀 CI passed. Triggering Render production deployment..."
           curl -s -S -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
         else
           echo "ℹ️ RENDER_DEPLOY_HOOK secret is not configured in GitHub Secrets. Skipping automatic webhook call."
