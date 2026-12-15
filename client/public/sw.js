@@ -1,6 +1,5 @@
-const CACHE_NAME = 'fuelfinder-v1.5.1';
+const CACHE_NAME = 'fuelfinder-v1.5.2';
 const TILE_CACHE_NAME = 'fuelfinder-tiles-v1';
-const API_CACHE_NAME = 'fuelfinder-api-v1';
 
 const STATIC_ASSETS = [
   '/',
@@ -43,7 +42,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowedCaches = new Set([CACHE_NAME, TILE_CACHE_NAME, API_CACHE_NAME]);
+  const allowedCaches = new Set([CACHE_NAME, TILE_CACHE_NAME]);
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
@@ -100,39 +99,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. External Routing & Geocoding (OSRM & Nominatim) -> Network-First with Cache Fallback
+  // 2. External Routing & Geocoding (OSRM & Nominatim) -> direct pass-through.
+  // Do NOT intercept these: routes are dynamic per user position (never worth
+  // caching) and the page aborts route fetches after a timeout — answering an
+  // aborted cross-origin fetch from the SW makes Firefox log "ServiceWorker
+  // intercepted a request and encountered an unexpected error" plus a
+  // misleading file:/// security warning. The app already degrades gracefully
+  // (straight-line fallback) when OSRM is unreachable.
   if (url.hostname === 'router.project-osrm.org' || url.hostname === 'nominatim.openstreetmap.org') {
-    event.respondWith(
-      (async () => {
-        try {
-          const cache = await caches.open(API_CACHE_NAME);
-          try {
-            const networkResponse = await fetch(request);
-            if (networkResponse && networkResponse.status === 200) {
-              cache.put(request, networkResponse.clone()).catch(() => {});
-            }
-            return networkResponse;
-          } catch {
-            const cached = await cache.match(request);
-            if (cached) return cached;
-          }
-        } catch {
-          // Ignore cache open failures
-        }
-
-        // Graceful degradation fallback (empty array for search, empty address for reverse)
-        const isReverse = url.pathname.includes('/reverse');
-        const fallbackBody = isReverse ? { address: {} } : [];
-
-        return new Response(JSON.stringify(fallbackBody), {
-          status: 200,
-          headers: {
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*'
-          }
-        });
-      })()
-    );
     return;
   }
 
