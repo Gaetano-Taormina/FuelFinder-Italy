@@ -47,7 +47,14 @@ jobs:
             echo "$response"
             # Render returns 409 Conflict when the service is suspended: fail loudly
             # so the deploy is not silently skipped while CI stays green.
-            echo "$response" | grep -q "service is suspended" && exit 1
+            if echo "$response" | grep -q "service is suspended"; then
+              echo "::error::Render service '$name' is suspended. Resume it from the Render dashboard."
+              exit 1
+            fi
+            if echo "$response" | grep -q "HTTP_STATUS:409"; then
+              echo "::error::Render deploy for '$name' was rejected (HTTP 409)."
+              exit 1
+            fi
           else
             echo "ℹ️ $name secret is not configured in GitHub Secrets. Skipping."
           fi
