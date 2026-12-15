@@ -155,7 +155,7 @@ const StationMarker = memo(function StationMarker({ st, i, createIcon, setSelect
     const position = useMemo(() => [st.lat, st.lng], [st.lat, st.lng]);
     const icon = useMemo(() => createIcon(st.currentPrice, i === 0), [createIcon, st.currentPrice, i]);
     const eventHandlers = useMemo(() => ({
-        click: () => setSelectedStation(st)
+        click: () => setSelectedStation(st, true)
     }), [setSelectedStation, st]);
 
     return (
@@ -171,7 +171,7 @@ const StationMarker = memo(function StationMarker({ st, i, createIcon, setSelect
 
 function MapFixer() {
   const map = useMap();
-  const { selectedStation } = useStations();
+  const { selectedStation, clickedStationIdRef } = useStations();
 
   useEffect(() => {
     // Evita glitch visivi al mount
@@ -181,13 +181,15 @@ function MapFixer() {
     return () => clearTimeout(timer);
   }, [map]);
 
-  // Centra la mappa sulla stazione selezionata (es. quando cambia il tipo di carburante o si entra in una città)
+  // Centra la mappa sulla stazione selezionata SOLO quando la selezione non
+  // nasce da un click sull'utente (es. link condiviso, ingresso in città o
+  // cambio carburante): dopo un click la mappa resta dove si trova l'utente.
   useEffect(() => {
-    if (selectedStation) {
+    if (selectedStation && clickedStationIdRef.current !== selectedStation.id) {
       // Zoom 15 per concentrarsi sul distributore
       map.flyTo([selectedStation.lat, selectedStation.lng], 15, { duration: 2 });
     }
-  }, [selectedStation, map]);
+  }, [selectedStation, map, clickedStationIdRef]);
 
   return null;
 }

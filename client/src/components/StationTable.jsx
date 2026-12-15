@@ -7,7 +7,7 @@ import { formatStationName } from '../utils/formatters';
 import { memo, useCallback, useMemo } from 'react';
 
 const StationRow = memo(function StationRow({ station, index, setSelectedStation, handleNavigation, t }) {
-    const handleClick = useCallback(() => setSelectedStation(station), [setSelectedStation, station]);
+    const handleClick = useCallback(() => setSelectedStation(station, true), [setSelectedStation, station]);
     const handleNav = useCallback((e) => {
         e.stopPropagation();
         handleNavigation(station);

@@ -36,7 +36,7 @@ function LayoutContent() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
-    const { stations, fuelType, setUserPos, userPos, setSelectedStation } = useStations();
+    const { stations, fuelType, setUserPos, userPos, setSelectedStation, clickedStationIdRef } = useStations();
     const [viewMode, setViewMode] = useState('map');
     const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
     const [mapInteractive, setMapInteractive] = useState(false);
@@ -101,15 +101,24 @@ function LayoutContent() {
         fetch(getApiUrl('/api/visit')).catch((err) => console.warn('[Analytics] Visit tracking failed:', err?.message || err));
     }, []);
 
-    // Load single station directly if stationId param is present
+    // Load single station directly if stationId param is present.
+    // When the selection comes from a click on a marker (clickedStationIdRef
+    // matches), the map and the user position are left untouched: only a
+    // direct/shared station URL recenters the map on the station.
     useEffect(() => {
         if (stationId) {
             const parsedId = parseInt(stationId, 10);
+            const fromClick = clickedStationIdRef.current === parsedId;
             const found = stations && stations.find(s => s.id === parsedId);
             if (found) {
+                // Keep selection synced with the URL (no-op when already set).
                 setSelectedStation(found);
-                setUserPos({ lat: found.lat, lng: found.lng, type: 'station' });
-            } else {
+                // Only a direct/shared station URL moves the user position:
+                // after a click the map stays exactly where the user left it.
+                if (!fromClick) {
+                    setUserPos({ lat: found.lat, lng: found.lng, type: 'station' });
+                }
+            } else if (!fromClick) {
                 fetch(getApiUrl(`/api/stations/${parsedId}`))
                     .then(res => res.json())
                     .then(data => {
@@ -121,7 +130,7 @@ function LayoutContent() {
                     .catch((err) => console.warn('[Stations] Direct station load failed:', err?.message || err));
             }
         }
-    }, [stationId, stations, setSelectedStation, setUserPos]);
+    }, [stationId, stations, setSelectedStation, setUserPos, clickedStationIdRef]);
 
     // Auto-select cheapest station when data loads for a city, or when fuel changes (only if no specific stationId requested)
     useEffect(() => {

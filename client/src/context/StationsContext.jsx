@@ -1,4 +1,4 @@
-import { createContext, useState, useEffect, useContext, useMemo, useCallback } from 'react';
+import { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
 import useSWR from 'swr';
 import { registerWebMcpTools } from '../services/webMcpService';
@@ -78,7 +78,15 @@ export const StationsProvider = ({ children }) => {
   const [selectedStation, setSelectedStationInternal] = useState(null);
   const [routeData, setRouteData] = useState(null);
 
-  const setSelectedStation = useCallback((station) => {
+  // Id of the station the user selected by clicking its map marker (or list
+  // row). Used to distinguish a live click from a direct URL load, so the
+  // page never yanks the map away from the user after a click.
+  const clickedStationIdRef = useRef(null);
+
+  const setSelectedStation = useCallback((station, fromClick = false) => {
+    if (fromClick && station?.id != null) {
+      clickedStationIdRef.current = station.id;
+    }
     setSelectedStationInternal(station);
     if (!station) setRouteData(null);
 
@@ -251,6 +259,7 @@ export const StationsProvider = ({ children }) => {
       serviceType, setServiceType,
       userPos, setUserPos,
       selectedStation, setSelectedStation,
+      clickedStationIdRef,
       routeData,
       handleNavigation
   }), [

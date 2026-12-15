@@ -100,7 +100,8 @@ describe('MapArea Component & RouteLayer', () => {
       stations: [],
       setUserPos: vi.fn(),
       setLocationStr: vi.fn(),
-      setSelectedStation: vi.fn()
+      setSelectedStation: vi.fn(),
+      clickedStationIdRef: { current: null }
     };
     captured.tileHandler = null;
     captured.clusterIcons = null;
@@ -143,7 +144,7 @@ describe('MapArea Component & RouteLayer', () => {
     const markers = getAllByTestId('marker');
     // Click on a station marker (after LocationMarker and CapitalMarkers)
     fireEvent.click(markers[markers.length - 1]);
-    expect(mockStationsState.setSelectedStation).toHaveBeenCalled();
+    expect(mockStationsState.setSelectedStation).toHaveBeenCalledWith(mockStationsState.stations[1], true);
   });
 
   it('sets fetchpriority high on tiles at tileloadstart', () => {

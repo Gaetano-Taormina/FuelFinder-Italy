@@ -43,7 +43,7 @@ describe('StationTable Component', () => {
     expect(container.querySelector('section').className).not.toContain('grayscale');
 
     fireEvent.click(screen.getByText('Via Roma 1').closest('tr'));
-    expect(mockStationsState.setSelectedStation).toHaveBeenCalledWith(mockStationsState.filteredStations[0]);
+    expect(mockStationsState.setSelectedStation).toHaveBeenCalledWith(mockStationsState.filteredStations[0], true);
 
     // Nome marca della prima stazione
     expect(screen.getByText('ENI')).toBeInTheDocument();
