@@ -5,7 +5,7 @@ import { registerWebMcpTools } from '../services/webMcpService';
 import { getApiUrl } from '../config/api';
 import { isMaintenanceActive } from '../config/maintenance';
 import { getStationPath } from '../config/routes';
-import { translateFuel } from '../utils/formatters';
+import { slugify, translateFuel } from '../utils/formatters';
 
 const StationsContext = createContext();
 
@@ -84,10 +84,15 @@ export const StationsProvider = ({ children }) => {
 
     // Reflect the selection in the address bar so every station has a
     // shareable URL (deselect keeps the current page URL untouched).
-    if (station?.id && city) {
-      const lang = window.location.pathname.startsWith('/en') ? 'en' : 'it';
-      const urlFuel = lang === 'en' ? translateFuel(fuelType, 'en') : fuelType;
-      navigate(getStationPath(lang, city, station.id, urlFuel), { replace: true });
+    // Falls back to the station's comune when no city is in the URL
+    // (e.g. home or GPS mode without a resolved city yet).
+    if (station?.id) {
+      const citySlug = city || slugify(station.comune || '');
+      if (citySlug) {
+        const lang = window.location.pathname.startsWith('/en') ? 'en' : 'it';
+        const urlFuel = lang === 'en' ? translateFuel(fuelType, 'en') : fuelType;
+        navigate(getStationPath(lang, citySlug, station.id, urlFuel), { replace: true });
+      }
     }
   }, [city, fuelType, navigate]);
 
