@@ -186,8 +186,6 @@ async function setupDatabase(forceDownload = false) {
     }
 }
 
-let ssrController = null;
-
 // 6. Asynchronous Server Init & Route Binding
 async function initServer() {
     try {
@@ -224,7 +222,7 @@ async function initServer() {
         app.use(seoRedirectMiddleware);
 
         // --- SSR DYNAMIC HTML & SPA FALLBACK ---
-        ssrController = setupSsrRoutes(app, () => db);
+        setupSsrRoutes(app, () => db);
 
         // --- GLOBAL ERROR HANDLER ---
         app.use(globalErrorHandler);
