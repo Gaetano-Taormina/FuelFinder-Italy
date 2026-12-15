@@ -28,10 +28,13 @@ const routeB = { type: 'LineString', coordinates: [[12.49, 41.9], [12.5, 41.91],
 
 describe('RouteLayer', () => {
   it('renders both outline and inner layers for a route', () => {
-    const { getAllByTestId } = render(<RouteLayer geometry={routeA} isFallback={false} />);
+    const { getAllByTestId, rerender } = render(<RouteLayer geometry={routeA} isFallback={false} />);
     const layers = getAllByTestId('route-geojson');
     expect(layers.length).toBe(2);
     expect(layers[0].dataset.points).toBe('2');
+
+    rerender(<RouteLayer geometry={routeA} isFallback={true} />);
+    expect(getAllByTestId('route-geojson').length).toBe(2);
   });
 
   it('renders nothing without geometry', () => {

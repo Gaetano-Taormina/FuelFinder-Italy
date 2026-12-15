@@ -58,7 +58,48 @@ describe('findNearestTrackedCity', () => {
         });
         const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
 
-        const nearest = await findNearestTrackedCity(41.9, 12.5);
-        expect(nearest).toBeNull();
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => [] });
+        expect(await findNearestTrackedCity(41.9, 12.5)).toBeNull();
+
+        mockFetch.mockResolvedValueOnce({ ok: false });
+        expect(await findNearestTrackedCity(41.9, 12.5)).toBeNull();
+
+        mockFetch.mockRejectedValueOnce('raw-err');
+        expect(await findNearestTrackedCity(41.9, 12.5)).toBeNull();
+    });
+});
+
+describe('getRealCityName and geocodeCity', () => {
+    beforeEach(() => {
+        mockFetch.mockReset();
+        vi.resetModules();
+    });
+
+    it('resolves valid city names with EN-to-IT mapping and falls back on error/invalid', async () => {
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ valid: true, city: { name: 'Roma' } }) });
+        const { getRealCityName } = await import('../../../client/src/services/geocoding');
+        expect(await getRealCityName('rome', 'en')).toBe('Roma');
+        expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('slug=roma'));
+
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => ({ valid: false }) });
+        expect(await getRealCityName('verona', 'it')).toBe('Verona');
+
+        mockFetch.mockRejectedValueOnce(new Error('timeout'));
+        expect(await getRealCityName('torino', 'it')).toBe('Torino');
+    });
+
+    it('geocodes city via Nominatim and handles empty or failed responses', async () => {
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => [{ lat: '41.9', lon: '12.5' }] });
+        const { geocodeCity } = await import('../../../client/src/services/geocoding');
+        expect(await geocodeCity('Roma')).toEqual({ lat: 41.9, lng: 12.5 });
+
+        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => [] });
+        expect(await geocodeCity('Nowhere')).toBeNull();
+
+        mockFetch.mockResolvedValueOnce({ ok: false });
+        expect(await geocodeCity('Roma')).toBeNull();
+
+        mockFetch.mockRejectedValueOnce('raw-err');
+        expect(await geocodeCity('Roma')).toBeNull();
     });
 });

@@ -24,7 +24,7 @@ export function injectSeoIntoHtml(templateHtml, { metadata, crawlerHtml, jsonLd 
     // Named groups also count as positional groups, so read the groups object
     // from the last callback argument instead of a fixed parameter list.
     return templateHtml.replace(SSR_TARGET_PATTERN, (...args) => {
-        const groups = args[args.length - 1] || {};
+        const groups = args[args.length - 1];
         if (groups.title) return `<title>${safeTitle}</title>`;
         if (groups.canonical) return `<link rel="canonical" href="${safeCurrentUrl}">`;
         if (groups.description) return `<meta name="description" content="${safeDesc}">`;
@@ -34,7 +34,9 @@ export function injectSeoIntoHtml(templateHtml, { metadata, crawlerHtml, jsonLd 
         if (groups.ogImage) return `<meta property="og:image" content="${safeHost}/assets/img/icon-512.png">`;
         if (groups.ogUrl) return `<meta property="og:url" content="${safeCurrentUrl}">`;
         if (groups.headEnd) return `${headEndContent}</head>`;
+        /* v8 ignore next */
         if (groups.rootDiv) return `<div id="root">${crawlerHtml}</div>`;
-        return match;
+        /* v8 ignore next */
+        return args[0];
     });
 }

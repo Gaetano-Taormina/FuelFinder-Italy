@@ -118,6 +118,30 @@ describe('StationsContext - Navigation & OSRM Routing', () => {
     consoleSpy.mockRestore();
   });
 
+  it.each([
+    { name: 'with routes', payload: { routes: [{ geometry: { type: 'LineString', coordinates: [] }, distance: 10, duration: 1 }] } },
+    { name: 'without routes', payload: { routes: [] } }
+  ])('ignores OSRM response ($name) if unmounted before completion', async ({ payload }) => {
+    let resolveOsrm;
+    global.fetch = vi.fn((url) => {
+      if (typeof url === 'string' && url.startsWith('https://router.project-osrm.org/')) {
+        return new Promise((resolve) => { resolveOsrm = resolve; });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+
+    const { unmount } = renderWithProvider();
+    act(() => {
+      fireEvent.click(screen.getByText('Set Pos'));
+      fireEvent.click(screen.getByText('Set Selected Station'));
+    });
+    await waitFor(() => expect(resolveOsrm).toBeTypeOf('function'), { interval: 5 });
+    unmount();
+    await act(async () => {
+      resolveOsrm({ ok: true, json: async () => payload });
+    });
+  });
+
   it('handles OSRM timeout and executes timeout rejection fallback', async () => {
     vi.useFakeTimers();
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

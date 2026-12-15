@@ -1,17 +1,19 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import CapitalMarkers from '../../../client/src/components/CapitalMarkers';
 
 vi.mock('react-leaflet', () => ({
   Marker: ({ children, position, eventHandlers }) => (
-    <div
+    <button
+      type="button"
       data-testid="capital-marker"
       data-pos={JSON.stringify(position)}
       data-has-click={eventHandlers && typeof eventHandlers.click === 'function' ? 'true' : 'false'}
+      onClick={() => eventHandlers?.click?.()}
     >
       {children}
-    </div>
+    </button>
   ),
   Popup: ({ children }) => <div data-testid="capital-popup">{children}</div>
 }));
@@ -34,5 +36,7 @@ describe('CapitalMarkers Component', () => {
     for (const marker of markers) {
       expect(marker.dataset.hasClick).toBe('true');
     }
+    fireEvent.click(markers[0]);
+    expect(mockSetUserPos).toHaveBeenCalledWith(expect.objectContaining({ type: 'click' }));
   });
 });

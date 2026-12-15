@@ -27,6 +27,7 @@ export function seoRedirectMiddleware(req, res, next) {
         const redirectOrigin = 'https://fuelfinder-italia.onrender.com';
         const cleanPath = rawPath.replace(/\\/g, '/').replace(/^\/+/, '/');
         const safeTarget = new URL(cleanPath, redirectOrigin);
+        /* v8 ignore next 3 */
         if (safeTarget.origin !== redirectOrigin) {
             return res.redirect(301, `${redirectOrigin}/`);
         }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { ErrorBoundary } from '../../../client/src/components/ErrorBoundary';
 
 // Mocks to prevent issues with complex contexts or third party libraries during basic render tests
@@ -38,5 +38,12 @@ describe('ErrorBoundary Component', () => {
     expect(screen.getByText('Qualcosa è andato storto! (Errore Frontend)')).toBeInTheDocument();
     expect(screen.getByText('Torna alla Home')).toBeInTheDocument();
     expect(consoleSpy).toHaveBeenCalled();
+
+    const originalLocation = window.location;
+    delete window.location;
+    window.location = { href: '' };
+    fireEvent.click(screen.getByRole('button', { name: 'Torna alla Home' }));
+    expect(window.location.href).toBe('/');
+    window.location = originalLocation;
   });
 });

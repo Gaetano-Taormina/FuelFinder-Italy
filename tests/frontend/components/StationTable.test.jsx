@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import StationTable from '../../../client/src/components/StationTable';
 
 let mockStationsState = {};
@@ -31,10 +31,19 @@ describe('StationTable Component', () => {
   it('renders station names and values in the table', () => {
     mockStationsState.filteredStations = [
       { id: 1, brand: 'ENI', name: 'ENI', address: 'Via Roma 1', dist: 1.234, currentPrice: 1.859 },
-      { id: 2, brand: 'Q8', name: 'Q8', address: 'Via Milano 2', dist: 2.5, currentPrice: 1.799 }
+      { id: 2, brand: '', name: 'Q8', address: 'Via Milano 2', dist: 2.5, currentPrice: 1.799 }
     ];
+    mockStationsState.isFetchingBackground = true;
 
-    render(<StationTable />);
+    const { container, rerender } = render(<StationTable />);
+    expect(container.querySelector('section').className).toContain('grayscale');
+
+    mockStationsState.isFetchingBackground = false;
+    rerender(<StationTable />);
+    expect(container.querySelector('section').className).not.toContain('grayscale');
+
+    fireEvent.click(screen.getByText('Via Roma 1').closest('tr'));
+    expect(mockStationsState.setSelectedStation).toHaveBeenCalledWith(mockStationsState.filteredStations[0]);
 
     // Nome marca della prima stazione
     expect(screen.getByText('ENI')).toBeInTheDocument();
@@ -43,6 +52,9 @@ describe('StationTable Component', () => {
     // Indirizzi
     expect(screen.getByText('Via Roma 1')).toBeInTheDocument();
     expect(screen.getByText('Via Milano 2')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'ENI' }));
+    expect(mockStationsState.handleNavigation).toHaveBeenCalledWith(mockStationsState.filteredStations[0]);
 
     // Distanza formattata
     expect(screen.getByText('1.23 km')).toBeInTheDocument();
@@ -54,5 +66,16 @@ describe('StationTable Component', () => {
 
     // Contatore risultati
     expect(screen.getByText(/dyn_results/)).toBeInTheDocument();
+  });
+
+  it('renders skeleton loader when loading is true and null when empty', () => {
+    mockStationsState.loading = true;
+    const { container, rerender } = render(<StationTable />);
+    expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+
+    mockStationsState.loading = false;
+    mockStationsState.filteredStations = [];
+    rerender(<StationTable />);
+    expect(container.firstChild).toBeNull();
   });
 });

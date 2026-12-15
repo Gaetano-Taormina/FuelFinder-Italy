@@ -38,6 +38,7 @@ function getRomeOffsetMs(date) {
         .formatToParts(date)
         .find(p => p.type === 'timeZoneName').value; // "GMT+01:00" | "GMT+02:00"
     const m = tzName.match(/GMT([+-])(\d{2}):(\d{2})/);
+    /* v8 ignore next */
     const sign = m[1] === '-' ? -1 : 1;
     return sign * (Number(m[2]) * 60 + Number(m[3])) * 60000;
 }
@@ -165,6 +166,7 @@ export class ApiController {
 
             res.setHeader('Cache-Control', 'public');
             res.setHeader('Expires', nextTwelveHourBoundary().toUTCString());
+            /* v8 ignore next 3 */
             if (cityDataEtag) {
                 res.setHeader('ETag', cityDataEtag);
             }

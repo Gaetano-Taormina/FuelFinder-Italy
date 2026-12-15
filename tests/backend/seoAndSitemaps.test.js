@@ -534,6 +534,21 @@ describe('SEO Service & SSR Controller', () => {
         expect(res2.redirect).toHaveBeenCalledWith(301, '/it/citta/milano');
         expect(next2).not.toHaveBeenCalled();
 
+        const resEn = { redirect: vi.fn() };
+        const nextEn = vi.fn();
+        seoRedirectMiddleware({ path: '/en/city/bari', url: '/en/city/bari?fuel=petrol', query: { fuel: 'petrol' } }, resEn, nextEn);
+        expect(resEn.redirect).toHaveBeenCalledWith(301, '/en/city/bari/petrol');
+
+        const minimalHtml = seoService.injectSeoIntoHtml(
+            '<html><head><link rel="canonical" href="x"><meta name="description" content="x"><meta property="og:title" content="x"><meta property="og:description" content="x"><meta property="og:type" content="x"><meta property="og:image" content="x"><meta property="og:url" content="x"></head><div id="root"></div></html>',
+            {
+                metadata: { safeTitle: 'T', safeDesc: 'D', safeCurrentUrl: 'https://x.it', safeHost: 'https://x.it', noIndex: false },
+                crawlerHtml: '<h1>H</h1>',
+                jsonLd: '{}'
+            }
+        );
+        expect(minimalHtml).toContain('<h1>H</h1>');
+
         // Open redirect attempt with invalid chars or protocol-relative path
         const reqUnsafe = {
             path: '//evil.com/',

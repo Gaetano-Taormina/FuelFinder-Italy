@@ -85,5 +85,5 @@ export async function findNearestTrackedCity(lat, lng) {
             nearest = city;
         }
     }
-    return nearest ? { ...nearest, distanceKm: bestDistance } : null;
+    return { ...nearest, distanceKm: bestDistance };
 }

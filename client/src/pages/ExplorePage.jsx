@@ -57,10 +57,9 @@ export default function ExplorePage() {
             groups[key].sort((a, b) => {
                 // Se vista per regione, mettiamo i capoluoghi prima
                 if (viewMode === 'region') {
-                    if (a.isRegionalCapital && !b.isRegionalCapital) return -1;
-                    if (!a.isRegionalCapital && b.isRegionalCapital) return 1;
-                    if (a.isProvincialCapital && !b.isProvincialCapital) return -1;
-                    if (!a.isProvincialCapital && b.isProvincialCapital) return 1;
+                    const rank = (c) => (c.isRegionalCapital ? 2 : c.isProvincialCapital ? 1 : 0);
+                    const diff = rank(b) - rank(a);
+                    if (diff !== 0) return diff;
                 }
                 return sortOrder === 'asc' 
                     ? a.displayName.localeCompare(b.displayName, 'it') 

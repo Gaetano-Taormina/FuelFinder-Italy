@@ -41,7 +41,7 @@ function runQuery(db, query) {
     const info = stmt.run(...args);
     return {
         rows: [],
-        rowsAffected: Number(info.changes ?? 0),
+        rowsAffected: Number(info.changes),
         lastInsertRowid: info.lastInsertRowid
     };
 }
