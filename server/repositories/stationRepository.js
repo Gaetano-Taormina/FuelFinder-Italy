@@ -13,7 +13,7 @@ export class StationRepository {
         const sql = `
             WITH geo_stations AS (
                 SELECT s.id, 
-                       COALESCE(NULLIF(s.bandiera, ''), NULLIF(s.nome_impianto, ''), NULLIF(s.gestore, ''), 'Distributore') as brand, 
+                       COALESCE(NULLIF(s.nome_impianto, ''), NULLIF(s.bandiera, ''), NULLIF(s.gestore, ''), 'Distributore') as brand, 
                        s.bandiera, s.gestore, s.nome_impianto as name, s.indirizzo as address, 
                        s.comune, s.provincia, s.latitudine as lat, s.longitudine as lng,
                        p.prezzo as currentPrice, p.is_self as isSelf,
@@ -88,7 +88,7 @@ export class StationRepository {
         try {
             const stationRes = await this.db.execute({
                 sql: `SELECT s.id, 
-                             COALESCE(NULLIF(s.bandiera, ''), NULLIF(s.nome_impianto, ''), NULLIF(s.gestore, ''), 'Distributore') as brand, 
+                             COALESCE(NULLIF(s.nome_impianto, ''), NULLIF(s.bandiera, ''), NULLIF(s.gestore, ''), 'Distributore') as brand, 
                              s.bandiera, s.gestore, s.nome_impianto as name, s.indirizzo as address, 
                              s.comune, s.provincia, s.latitudine as lat, s.longitudine as lng
                       FROM stations s

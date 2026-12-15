@@ -245,7 +245,7 @@ describe('Backend Server API - GET /api/stations', () => {
         expect(await service.getStationById(0)).toBeNull();
     });
 
-    it('StationRepository resolves brand hierarchy: bandiera > nome_impianto > gestore > Distributore', async () => {
+    it('StationRepository resolves brand hierarchy: nome_impianto > bandiera > gestore > Distributore', async () => {
         const { StationRepository } = await import('../../server/repositories/stationRepository.js');
         const repo = new StationRepository(db);
 
@@ -290,7 +290,7 @@ describe('Backend Server API - GET /api/stations', () => {
         });
 
         const s100 = await repo.findStationById(100);
-        expect(s100.brand).toBe('Esso');
+        expect(s100.brand).toBe('Impianto 100');
         expect(s100.bandiera).toBe('Esso');
         expect(s100.gestore).toBe('Nuova Rete S.R.L.');
 
@@ -318,7 +318,7 @@ describe('Backend Server API - GET /api/stations', () => {
 
         const st100Nearby = nearby.find(s => s.id === 100);
         expect(st100Nearby).toBeDefined();
-        expect(st100Nearby.brand).toBe('Esso');
+        expect(st100Nearby.brand).toBe('Impianto 100');
         expect(st100Nearby.bandiera).toBe('Esso');
         expect(st100Nearby.gestore).toBe('Nuova Rete S.R.L.');
     });
