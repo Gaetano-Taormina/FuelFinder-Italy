@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
+      - uses: actions/checkout@v4
       - name: Checkout, pnpm & Node setup
         uses: ./.github/actions/setup-node-pnpm
         with:
