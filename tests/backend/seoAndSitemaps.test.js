@@ -1,4 +1,5 @@
 /* oxlint-disable no-console */
+import fs from 'fs';
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
@@ -451,6 +452,8 @@ describe('SEO Service & SSR Controller', () => {
 
     it('clears SSR cache on clearCache invocation and regenerates the page', async () => {
         const controller = new SsrController(() => null);
+        const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+        const readSpy = vi.spyOn(fs, 'readFileSync').mockReturnValue('<html><head></head><body></body></html>');
         const injectSpy = vi.spyOn(seoService, 'injectSeoIntoHtml');
 
         const makeReq = () => ({
