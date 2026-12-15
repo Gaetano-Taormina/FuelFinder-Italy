@@ -4,6 +4,7 @@ import useSWR from 'swr';
 import { registerWebMcpTools } from '../services/webMcpService';
 import { getApiUrl } from '../config/api';
 import { isMaintenanceActive } from '../config/maintenance';
+import { getStationPath } from '../config/routes';
 import { translateFuel } from '../utils/formatters';
 
 const StationsContext = createContext();
@@ -80,7 +81,15 @@ export const StationsProvider = ({ children }) => {
   const setSelectedStation = useCallback((station) => {
     setSelectedStationInternal(station);
     if (!station) setRouteData(null);
-  }, []);
+
+    // Reflect the selection in the address bar so every station has a
+    // shareable URL (deselect keeps the current page URL untouched).
+    if (station?.id && city) {
+      const lang = window.location.pathname.startsWith('/en') ? 'en' : 'it';
+      const urlFuel = lang === 'en' ? translateFuel(fuelType, 'en') : fuelType;
+      navigate(getStationPath(lang, city, station.id, urlFuel), { replace: true });
+    }
+  }, [city, fuelType, navigate]);
 
   // SWR Fetch for Stations (Caching & Optimistic UI, disabilitato in manutenzione)
   const stationsUrl = (userPos && !isMaintenanceActive()) 
