@@ -464,6 +464,8 @@ describe('SEO Service & SSR Controller', () => {
             setHeader: vi.fn(),
             status: vi.fn().mockReturnThis(),
             send: vi.fn(),
+            json: vi.fn(),
+            sendFile: vi.fn(),
             end: vi.fn()
         });
 
