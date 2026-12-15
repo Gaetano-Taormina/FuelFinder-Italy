@@ -17,6 +17,11 @@ ENV NODE_ENV=production
 ENV PORT=3001
 ENV HOST=0.0.0.0
 
+# WORKDIR /app is created root-owned: give the non-root user a writable
+# directory for the downloaded SQLite snapshot (see DATA_DIR in server.js)
+RUN mkdir -p /app/data && chown -R node:node /app/data
+ENV DATA_DIR=/app/data
+
 USER node
 EXPOSE 3001
 

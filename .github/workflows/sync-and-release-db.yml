@@ -50,6 +50,19 @@ jobs:
           echo "Original size: $(du -h server/database.sqlite | cut -f1)"
           echo "Gzipped size: $(du -h server/database.sqlite.gz | cut -f1)"
 
+      - name: Remove stale release assets (old formats)
+        run: |
+          release_id=$(gh api "repos/{owner}/{repo}/releases/tags/latest-data" --jq '.id')
+          echo "Release latest-data id: $release_id"
+          for pattern in database.sqlite database.sqlite.zst; do
+            gh api "repos/{owner}/{repo}/releases/$release_id/assets?per_page=100" --jq '.[] | select(.name | startswith("'"$pattern"'")) | .id' | while read -r asset_id; do
+              echo "Deleting stale asset id: $asset_id"
+              gh api -X DELETE "repos/{owner}/{repo}/releases/assets/$asset_id"
+            done
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Upload Database to GitHub Release (latest-data)
         uses: softprops/action-gh-release@v2
         with:
