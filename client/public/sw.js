@@ -89,7 +89,11 @@ self.addEventListener('fetch', (event) => {
           // On network failure or user abort during rapid zoom/pan
           const cache = await caches.open(TILE_CACHE_NAME).catch(() => null);
           const cachedFallback = cache ? await cache.match(request).catch(() => null) : null;
-          return cachedFallback || new Response('', { status: 204, statusText: 'No Content', headers: { 'Content-Type': 'image/png' } });
+          if (cachedFallback) return cachedFallback;
+          // Return a valid error response: a 204 with a body for an image request is
+          // invalid and makes Firefox report "ServiceWorker intercepted a request and
+          // encountered an unexpected error" (plus a misleading file:/// warning).
+          return new Response(null, { status: 504, statusText: 'Tile Unavailable' });
         }
       })()
     );
