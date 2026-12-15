@@ -1,7 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
-import MapArea, { RouteLayer } from '../../../client/src/components/MapArea';
+import { render, fireEvent } from '@testing-library/react';import MapArea, { RouteLayer } from '../../../client/src/components/MapArea';
 
 let mockStationsState = {};
 
@@ -126,7 +125,7 @@ describe('MapArea Component & RouteLayer', () => {
     expect(queryByText('map_prompt')).toBeNull();
   });
 
-  it('renders station markers, popups, and handles station clicks', () => {
+  it('renders station markers without blocking popups and handles station clicks', () => {
     mockStationsState.userPos = { lat: 41.9, lng: 12.5, type: 'manual' };
     mockStationsState.selectedStation = { id: 1, lat: 41.91, lng: 12.51, name: 'ENI' };
     mockStationsState.stations = [
@@ -138,10 +137,13 @@ describe('MapArea Component & RouteLayer', () => {
       isFallback: false
     };
 
-    const { getAllByTestId, getByTestId } = render(<MapArea />);
+    const { getAllByTestId, getByTestId, queryByText } = render(<MapArea />);
     expect(getByTestId('circle')).toBeDefined();
 
     const markers = getAllByTestId('marker');
+    // Station markers must NOT open popups (they would cover and block
+    // clicks on nearby markers): the station address must appear nowhere.
+    expect(queryByText('Via Roma 1')).toBeNull();
     // Click on a station marker (after LocationMarker and CapitalMarkers)
     fireEvent.click(markers[markers.length - 1]);
     expect(mockStationsState.setSelectedStation).toHaveBeenCalledWith(mockStationsState.stations[1], true);

@@ -4,7 +4,6 @@ import L from 'leaflet';
 import { useTranslation } from 'react-i18next';
 import { useStations } from '../context/StationsContext';
 import { useDistanceLogic } from '../hooks/useDistance';
-import { formatStationName } from '../utils/formatters';
 import CapitalMarkers from './CapitalMarkers';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 
@@ -115,7 +114,6 @@ function LocationMarker() {
 }
 
 const StationMarkers = memo(function StationMarkers({ stations }) {
-  const { t } = useTranslation();
   const { setSelectedStation } = useStations();
   
   const createIcon = useCallback((price, isBest) => {
@@ -139,19 +137,17 @@ const StationMarkers = memo(function StationMarkers({ stations }) {
   }, []);
 
   return stations.map((st, i) => (
-    <StationMarker 
-        key={st.id} 
-        st={st} 
-        i={i} 
-        createIcon={createIcon} 
-        setSelectedStation={setSelectedStation} 
-        t={t} 
-        formatStationName={formatStationName}
+    <StationMarker
+        key={st.id}
+        st={st}
+        i={i}
+        createIcon={createIcon}
+        setSelectedStation={setSelectedStation}
     />
   ));
 });
 
-const StationMarker = memo(function StationMarker({ st, i, createIcon, setSelectedStation, t, formatStationName }) {
+const StationMarker = memo(function StationMarker({ st, i, createIcon, setSelectedStation }) {
     const position = useMemo(() => [st.lat, st.lng], [st.lat, st.lng]);
     const icon = useMemo(() => createIcon(st.currentPrice, i === 0), [createIcon, st.currentPrice, i]);
     const eventHandlers = useMemo(() => ({
@@ -159,13 +155,10 @@ const StationMarker = memo(function StationMarker({ st, i, createIcon, setSelect
     }), [setSelectedStation, st]);
 
     return (
-        <Marker position={position} icon={icon} eventHandlers={eventHandlers}>
-          <Popup>
-            <div className="font-bold text-lg dark:text-white">{formatStationName(st.brand || st.name)}</div>
-            <div className="text-sm text-slate-700 dark:text-slate-300">{st.address}</div>
-            <div className="text-blue-600 dark:text-blue-400 font-bold mt-2">{t('price_label')} {st.currentPrice} €</div>
-          </Popup>
-        </Marker>
+        // Niente Popup al click: il pannello percorso mostra già nome,
+        // indirizzo, prezzo, distanza e tempo, e un popup coprirebbe i marker
+        // vicini impedendo di selezionare le pompe adiacenti.
+        <Marker position={position} icon={icon} eventHandlers={eventHandlers} />
     );
 });
 
