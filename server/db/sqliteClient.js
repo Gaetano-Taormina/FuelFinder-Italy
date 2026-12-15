@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
+import { resolveDbDir } from './dbPath.js';
 
 /**
  * Normalizes a libsql-style URL (`file:...` or `:memory:`) to a `node:sqlite` path.
@@ -79,6 +80,6 @@ export function createClient({ url }) {
  * @param {string} baseDir
  */
 export function openLocalDb(baseDir) {
-    const dbPath = path.join(process.env.DATA_DIR || baseDir, 'database.sqlite');
+    const dbPath = path.join(resolveDbDir(baseDir), 'database.sqlite');
     return createClient({ url: dbPath });
 }

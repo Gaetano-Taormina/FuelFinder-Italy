@@ -11,6 +11,7 @@ dotenv.config({ path: path.join(__dirname, '..', '.env') });
 dotenv.config();
 
 import { createClient } from './db/sqliteClient.js';
+import { resolveDbDir } from './db/dbPath.js';
 
 import { modernCompression } from './middlewares/modernCompression.js';
 import { securityHeaders, rateLimiter } from './middlewares/security.js';
@@ -143,7 +144,7 @@ app.use(rateLimiter);
 app.use(analyticsMiddleware);
 
 // 5. Database Initialization
-const localDbPath = path.join(process.env.DATA_DIR || __dirname, 'database.sqlite');
+const localDbPath = path.join(resolveDbDir(__dirname), 'database.sqlite');
 const PORT = Number(process.env.PORT || process.env.SERVER_PORT) || 3001;
 const HOST = process.env.HOST || '0.0.0.0';
 
