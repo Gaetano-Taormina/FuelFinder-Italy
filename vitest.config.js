@@ -27,11 +27,10 @@ export default defineConfig({
       cleanOnRerun: false,
       exclude: [
         "server/middlewares/analytics.js",
-        "server/stats-cli.js",
-        "server/sync-cli.js",
-        "server/sync/index.js",
-        "server/sync/network.js",
-        "server/sync/database.js",
+        "server/scripts/sync-cli.js",
+        "server/services/sync/index.js",
+        "server/services/sync/network.js",
+        "server/services/sync/database.js",
         "tests/helpers/**",
         "scripts/**"
       ],

@@ -1,4 +1,4 @@
-# 🏛️ FuelFinder Italy: Evoluzione Architetturale e Retrospettiva Tecnica
+# FuelFinder Italy: Evoluzione Architetturale e Retrospettiva Tecnica
 
 Questo documento ripercorre l'evoluzione ingegneristica di **FuelFinder Italy**, documentando i problemi concreti affrontati, le scelte di refactoring e le soluzioni architetturali adottate durante i tre grandi passaggi generazionali della piattaforma:
 
@@ -68,7 +68,6 @@ graph TD
     subgraph Edge_CDN_Global [Frontend Static CDN - 0€ / Always Active]
         SPA[React 19 SPA / PWA]
         Sitemaps[14 Sitemap XML Statiche]
-        ARD[Manifest ARD ai-catalog.json]
     end
 
     subgraph Container_API [Backend Stateless Docker - On-Demand]
@@ -95,9 +94,7 @@ graph TD
    - Inizialmente, il server Node.js si occupava sia del serving statico/SSR sia del download ed elaborazione intensiva dei file CSV ministeriali, consumando CPU e superando i limiti del piano free.
 2. **Cold Start Bloccante durante la Migrazione Dominio:**
    - Durante il passaggio a `fuelfinder-italia.onrender.com`, Googlebot tentava di verificare i redirect 301 sul vecchio host `fuelfinder-msn8.onrender.com`. Il download del database SQLite all'avvio causava un tempo di risposta > 5s, generando l'errore *"Impossibile recuperare la pagina"* su Google Search Console.
-3. **Collisione tra Routing SPA e Crawler AI (Specifiche ARD):**
-   - I bot di audit per l'individuabilità degli agenti AI cercavano manifest come `/.well-known/ai-catalog.json`. In assenza di file fisici, la regola catch-all della SPA restituiva la pagina `index.html` con status 200, provocando errori di parse JSON (`Unexpected token '<'`).
-4. **Criticità Sync Giornaliero e Timeout MIMIT:**
+3. **Criticità Sync Giornaliero e Timeout MIMIT:**
    - Il cron giornaliero su GitHub Actions falliva ripetutamente (3x/giorno) a causa di timeout insufficienti (120s) e retry limitati (3 tentativi) durante il download dei CSV MIMIT da server governativi protetti da WAF. Il fallback diretto scaricava file parziali o temporizzati out, causando errori "undefined" in `applyChanges` e consumo incontrollato delle 750 ore/mese free tier Render.
 
 ### 3.2. Soluzioni Architetturali Adottate
@@ -110,8 +107,7 @@ graph TD
    - Lo scaricamento e la normalizzazione dei CSV MIMIT sono stati delegati interamente a un workflow automatizzato su GitHub Actions, che compila il database SQLite e lo pubblica come asset di rilascio. Il backend in avvio scarica lo snapshot compresso già pronto in pochi millisecondi.
 3. **Redirector Legacy 301 a Zero Dipendenze:**
    - Sul branch `main` (vecchio host), il server è stato convertito in un redirector 301 puro con bypass del DB (`MIGRATION_REDIRECTOR=true`), riducendo il TTFB a < 200ms e consentendo la validazione istantanea da parte di Search Console.
-4. **Standardizzazione ARD (Agent Resource Discovery) & SEO Chunking:**
-   - Implementati i manifest `ai-catalog.json` e `ard.json` per l'interoperabilità con agenti AI e server Web MCP.
+4. **SEO Chunking:**
    - Generate 14 sitemap XML statiche suddivise per lingua e carburante, pre-compresse in formato Brotli (.br) e Gzip (.gz).
 5. **Quality Gates & Zero-Alert Enforcement:**
    - 100.0% di copertura test su 4 metriche (Lines, Functions, Statements, Branches) con Vitest e Playwright E2E.
@@ -126,22 +122,22 @@ graph TD
 
 ## 4. Riepilogo Comparativo delle Fasi
 
-| Dimensione | Fase I: Vanilla JS Monolito | Fase II: React SPA / PWA | Fase III: Monorepo Decoupled & ARD |
+| Dimensione | Fase I: Vanilla JS Monolito | Fase II: React SPA / PWA | Fase III: Monorepo Decoupled |
 | :--- | :--- | :--- | :--- |
 | **Architettura UI** | Imperativa (DOM Diretto) | Dichiarativa (React 19 + Vite) | Componenti modulari + Web Worker off-thread |
 | **Calcolo Distanze** | Main Thread sincrono | Main Thread asincrono | Web Worker dedicato in background a 60 FPS |
 | **Gestione Rete** | Chiamate `fetch` non coordinate | Hook dedicati con `AbortController` | Cache LRU, ETag HTTP 304, Retry esponenziale |
 | **Deployment & Hosting** | Singolo server monolitico | Singolo container SSR/Static | Static CDN (Client) + Docker Web Service (API) |
 | **Costo Infrastruttura** | Elevato consumo CPU | Limiti del Free Tier | 0.00€ / Mese (Zero ore consumate per il Sync) |
-| **AI & Agentic Web** | Non supportato | `llms.txt` di base | ARD 1.0 (`ai-catalog.json`), WebMCP nativo |
+| **WebMCP** | Non supportato | Non supportato | WebMCP nativo |
 | **Test Suite** | Assente | Unit test parziali | 100.0% Full-Metric Coverage (Unit, Integration, E2E) |
 
 ---
 
-## 5. Visione Futura e Scalabilità
+## 5. Prospettive
 
-Grazie al completo disaccoppiamento architetturale e all'isolamento delle responsabilità:
+Con client e backend separati e responsabilità ben distinte:
 
-- L'interfaccia utente beneficia dell'affidabilità e della velocità della distribuzione Edge CDN.
+- L'interfaccia utente si affida alla velocità della distribuzione Edge CDN.
 - L'infrastruttura backend rimane priva di stato (*stateless*) e scalabile orizzontalmente.
-- La conformità agli standard web aperti (Open Data MIMIT, Schema.org, ARD, PWA) assicura longevità e interoperabilità con la nuova generazione di motori di ricerca e assistenti intelligenti.
+- L'uso di standard aperti (Open Data MIMIT, Schema.org, PWA) garantisce interoperabilità e manutenibilità nel tempo.

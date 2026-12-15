@@ -29,12 +29,6 @@
 
 ---
 
-## 🎬 App Preview / Anteprima
-
-![FuelFinder Italy Interactive Map & Pricing Preview](client/public/assets/img/demo.svg)
-
----
-
 ## English Version
 
 FuelFinder Italy is a modern full-stack Progressive Web App (PWA) that allows users to find the most convenient fuel stations in Italy.
@@ -61,13 +55,13 @@ The data shown is real and based on official Open Data from the Italian Ministry
 - **Zero Cloud Costs & Fast Local DB:** Pre-compiled SQLite snapshot is downloaded automatically on startup from GitHub Releases, eliminating cloud fees and ensuring sub-millisecond query responses with composite covering indexes.
 - **Privacy-Friendly Analytics:** Native backend counter utilizing irreversible SHA-256 hashing to track daily visits without requiring GDPR cookie banners.
 - **Security Hardened & Local CodeQL Audit:** Integrated Rate Limiting against DDoS/Scraping attacks, React Error Boundaries for crash prevention, protective HTTP Security Headers, and local CodeQL zero-alert pre-flight auditor (`pnpm run security`).
-- **Advanced SEO & LLM Ready:** Highly optimized for search engines and AI bots featuring JSON-LD Structured Data, dynamic `sitemap.xml`, `robots.txt`, and machine-readable `llms.txt`.
+- **SEO:** JSON-LD structured data, dynamic `sitemap.xml`, and `robots.txt`.
 - **Admin Dashboard:** Secure passkey-protected panel at `/admin-stats` for visualizing site traffic and usage stats.
 - **Lighthouse 100/100:** Next-gen image formats (WebP), deferred CSS, and fine-tuned manual chunks.
 - **3-Tier Testing Architecture & 100% Full Metric Coverage:** Comprehensive testing suite (Vitest + Playwright) achieving 100.0% coverage across lines, statements, functions, and branches.
-- **Automated CI/CD & Cryptographic Attestations:** GitHub Actions with automatic run cancellation (`concurrency`), Node.js LTS environment, cryptographic SLSA provenance build attestations, and smart Dependabot PR grouping.
+- **Automated CI/CD:** GitHub Actions with automatic run cancellation (`concurrency`), a single shared Node.js + pnpm setup action for all pipelines, least-privilege workflow permissions, and smart Dependabot PR grouping.
 
-### 📱 Quick Mobile Install (PWA)
+### Quick Mobile Install (PWA)
 
 Scan the QR Code below with your smartphone camera to open FuelFinder Italy and install it directly onto your Home Screen:
 
@@ -106,9 +100,6 @@ pnpm run lint:fix
 
 # Sync latest MIMIT open data locally
 pnpm run sync
-
-# Show local database stats
-pnpm run stats
 
 # Automatic semantic release and Git tag generation
 pnpm run release
@@ -150,13 +141,13 @@ I dati mostrati sono reali e basati sugli Open Data ufficiali del Ministero dell
 - **Zero Costi Cloud & SQLite Standalone:** Download automatico all'avvio su Render da GitHub Releases con query locali istantanee e zero costi fissi di database con indici di copertura perimetrali.
 - **Statistiche GDPR-Friendly:** Contatore visite nativo lato server basato su hash crittografico SHA-256 irreversibile per garantire il 100% dell'anonimato senza richiedere banner sui cookie.
 - **Sicurezza e Pre-Flight CodeQL:** Rate Limiting contro attacchi DDoS/scraping, Error Boundaries in React, intestazioni HTTP protettive e validatore di sicurezza CodeQL locale (`pnpm run security`).
-- **SEO Strutturata & Predisposizione LLM:** Ottimizzazione profonda per motori di ricerca e modelli linguistici tramite Dati Strutturati (JSON-LD), `sitemap.xml` dinamica, `robots.txt` e file `llms.txt`.
+- **SEO:** Dati strutturati (JSON-LD), `sitemap.xml` dinamica e `robots.txt`.
 - **Dashboard Admin:** Pannello protetto da passkey sicura alla rotta `/admin-stats` per monitorare il traffico e l'utilizzo del sito.
 - **Lighthouse 100/100:** Formati immagine di nuova generazione (WebP), CSS differito e chunking avanzato delle librerie.
 - **Testing a 3 Livelli & 100% Coverage Globale:** Suite completa di test suddivisa in Component/Unit (Vitest), Group/Integration ed E2E su browser reale (Playwright), con copertura globale del 100% su linee, statement, funzioni e branch.
-- **Workflow CI/CD & Attestazioni Crittografiche:** Pipeline GitHub Actions con cancellazione automatica dei task obsoleti (`concurrency`), runtime Node.js LTS, attestazioni crittografiche SLSA di build e raggruppamenti intelligenti per Dependabot.
+- **Workflow CI/CD:** Pipeline GitHub Actions con cancellazione automatica dei task obsoleti (`concurrency`), una action condivisa di setup Node.js + pnpm per tutte le pipeline, permessi a minimo privilegio e raggruppamenti intelligenti per Dependabot.
 
-### 📱 Installazione Rapida su Smartphone (PWA)
+### Installazione Rapida su Smartphone (PWA)
 
 Inquadra il codice QR con la fotocamera del tuo smartphone per aprire FuelFinder Italia e aggiungerlo alla schermata Home:
 
@@ -195,9 +186,6 @@ pnpm run lint:fix
 
 # Sincronizza i dati aperti MIMIT in locale
 pnpm run sync
-
-# Visualizza statistiche sul database locale
-pnpm run stats
 
 # Creazione e rilascio automatico di versione semantica con tag Git
 pnpm run release
