@@ -4,6 +4,23 @@ Tutte le modifiche rilevanti a questo progetto sono documentate in questo file.
 
 Il formato è basato su [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e aderisce a [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-15
+
+### Added
+
+- **Privacy Policy GDPR (`client/src/components/Footer.jsx`):** Aggiunta modale bilingue (IT/EN) accessibile con informativa su geolocalizzazione locale, assenza di cookie di profilazione e anonimizzazione IP.
+
+### Changed
+
+- **Native `node:sqlite` Driver (`server/db/sqliteClient.js`):** Rimossa la dipendenza esterna `@libsql/client` e migrato il backend al modulo nativo `node:sqlite` (`DatabaseSync`), eliminando i binari nativi esterni.
+- **Monorepo & Backend Simplification:** Semplificati `migrate.js`, `errorHandler.js` (lookup table) e `sync/database.js`; aggiornate le dipendenze workspace con `pnpm update -r`.
+- **SEO & Sitemap Optimization (`server/data/cities.json`):** Sitemap e rotte SSR ristrette ai 107 capoluoghi di provincia italiani per ridurre il carico HTTP.
+- **Docker Hardening (`server/Dockerfile`, `client/Dockerfile`):** Aggiunto utente non-root `USER node`, pinnato `pnpm@11.25.0` e `--frozen-lockfile` condizionale.
+
+### Removed
+
+- Rimossi `server/stats-cli.js`, endpoint/file statici superflui (`.well-known/`, `llms.txt`, `ai-catalog.json`, `ard.json`) e asset immagine non referenziati.
+
 ## [1.7.1] - 2026-10-12
 
 ### Fixed

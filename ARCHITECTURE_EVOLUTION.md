@@ -5,6 +5,7 @@ Questo documento ripercorre l'evoluzione ingegneristica di **FuelFinder Italy**,
 1. **Dall'approccio imperativo Vanilla JS al paradigma dichiarativo React**
 2. **Dal monolite accoppiato alla SPA reattiva con PWA e Web Worker**
 3. **Dal monolite monorepo al Monorepo Workspace Disaccoppiato per il Cloud Free-Tier**
+4. **Migrazione a `node:sqlite` nativo, riduzione rotte SEO ai 107 capoluoghi e hardening Docker/GDPR (v1.8.0)**
 
 ---
 
