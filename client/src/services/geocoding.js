@@ -71,8 +71,23 @@ const haversineKm = (lat1, lng1, lat2, lng2) => {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-// Resolves the tracked provincial capital closest to the given point.
+// Resolves the comune closest to the given point. The server resolves the
+// real comune from the stations table via /api/cities/nearest (much more
+// accurate than the provincial capitals list served by /api/cities, which
+// stays small for SEO); falls back to the capitals list if it is unavailable.
 export async function findNearestTrackedCity(lat, lng) {
+    try {
+        const res = await fetch(getApiUrl(`/api/cities/nearest?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`));
+        if (res && res.ok !== false) {
+            const data = await res.json();
+            if (data && typeof data.lat === 'number' && typeof data.lng === 'number' && data.name) {
+                return { ...data, distanceKm: data.distanceKm ?? haversineKm(lat, lng, data.lat, data.lng) };
+            }
+        }
+    } catch (err) {
+        console.warn('[Geocoding] Nearest comune lookup failed:', err?.message || err);
+    }
+
     const cities = await getTrackedCities();
     if (!cities) return null;
 

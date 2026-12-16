@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';import MapArea, { RouteLayer } from '../../../client/src/components/MapArea';
+import { render, fireEvent } from '@testing-library/react';
+import MapArea, { RouteLayer } from '../../../client/src/components/MapArea';
 
 let mockStationsState = {};
 

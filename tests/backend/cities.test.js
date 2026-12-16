@@ -11,9 +11,10 @@ beforeAll(() => {
     app.use(express.json());
     
     const controller = new ApiController({});
-    
+
     app.get('/api/cities', controller.getCities);
     app.get('/api/cities/validate', controller.validateCity);
+    app.get('/api/cities/nearest', controller.getNearestCity);
 });
 
 describe('Backend Server API - Cities', () => {
@@ -97,6 +98,54 @@ describe('Backend Server API - Cities', () => {
                 .formatToParts(expires).find(p => p.type === 'hour').value
         );
         expect([0, 12]).toContain(expiresRomeHour % 24);
+    });
+});
+
+describe('GET /api/cities/nearest', () => {
+    const fakeDb = {
+        execute: async () => ({
+            rows: [
+                { name: 'LUCCA', province: 'LUCCA', lat: 43.8438, lng: 10.5027, stations: 12 },
+                { name: 'PISA', province: 'PISA', lat: 43.7167, lng: 10.4000, stations: 8 }
+            ]
+        })
+    };
+
+    it('returns 400 when lat/lng are missing or invalid', async () => {
+        const nearestApp = express();
+        const controller = new ApiController(fakeDb);
+        nearestApp.get('/api/cities/nearest', controller.getNearestCity);
+
+        const missing = await request(nearestApp).get('/api/cities/nearest');
+        expect(missing.status).toBe(400);
+
+        const invalid = await request(nearestApp).get('/api/cities/nearest?lat=abc&lng=10');
+        expect(invalid.status).toBe(400);
+
+        const outOfRange = await request(nearestApp).get('/api/cities/nearest?lat=999&lng=10');
+        expect(outOfRange.status).toBe(400);
+    });
+
+    it('returns the real comune closest to the clicked point', async () => {
+        const nearestApp = express();
+        const controller = new ApiController(fakeDb);
+        nearestApp.get('/api/cities/nearest', controller.getNearestCity);
+
+        // Click just outside Lucca's centre: much closer to Lucca than Pisa
+        const res = await request(nearestApp).get('/api/cities/nearest?lat=43.85&lng=10.51');
+        expect(res.status).toBe(200);
+        expect(res.body.name).toBe('Lucca');
+        expect(res.body.province).toBe('Lucca');
+        expect(res.body.distanceKm).toBeLessThan(2);
+    });
+
+    it('returns 503 when the DB is unavailable', async () => {
+        const nearestApp = express();
+        const controller = new ApiController({});
+        nearestApp.get('/api/cities/nearest', controller.getNearestCity);
+
+        const res = await request(nearestApp).get('/api/cities/nearest?lat=43.85&lng=10.51');
+        expect(res.status).toBe(503);
     });
 });
 

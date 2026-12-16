@@ -9,4 +9,5 @@ export function setupApiRoutes(app, db) {
     app.get('/api/stations/:id', controller.getStationById);
     app.get('/api/cities', controller.getCities);
     app.get('/api/cities/validate', controller.validateCity);
+    app.get('/api/cities/nearest', controller.getNearestCity);
 }

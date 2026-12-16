@@ -10,6 +10,8 @@ const citiesFixture = [
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
+const isNearestUrl = (url) => String(url).includes('/api/cities/nearest');
+
 describe('findNearestTrackedCity', () => {
     beforeEach(() => {
         mockFetch.mockReset();
@@ -17,33 +19,50 @@ describe('findNearestTrackedCity', () => {
         vi.resetModules();
     });
 
-    it('snaps a click inside Rome to Roma, not to other capitals', async () => {
-        mockFetch.mockResolvedValue({ ok: true, json: async () => citiesFixture });
+    it('resolves the comune via the /api/cities/nearest endpoint', async () => {
+        mockFetch.mockImplementation(async (url) => ({
+            ok: true,
+            json: async () => (isNearestUrl(url)
+                ? { name: 'Roma', lat: 41.9028, lng: 12.4964, distanceKm: 1.2 }
+                : citiesFixture)
+        }));
+        const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
+
+        const nearest = await findNearestTrackedCity(41.8931, 12.4828); // Trastevere
+        expect(nearest.name).toBe('Roma');
+        expect(nearest.distanceKm).toBe(1.2);
+        expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/api/cities/nearest?lat=41.8931&lng=12.4828'));
+    });
+
+    it('falls back to the provincial capitals list when the nearest endpoint is unavailable', async () => {
+        mockFetch.mockImplementation(async (url) => {
+            if (isNearestUrl(url)) return { ok: false };
+            return { ok: true, json: async () => citiesFixture };
+        });
         const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
 
         const nearest = await findNearestTrackedCity(41.8931, 12.4828); // Trastevere
         expect(nearest.name).toBe('Roma');
         expect(nearest.distanceKm).toBeLessThan(5);
+
+        const seaClick = await findNearestTrackedCity(39.1, 9.6);
+        expect(seaClick.name).toBe('Cagliari');
     });
 
-    it('snaps a sea click off Sardinia to Cagliari', async () => {
-        mockFetch.mockResolvedValue({ ok: true, json: async () => citiesFixture });
-        const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
-
-        const nearest = await findNearestTrackedCity(39.1, 9.6);
-        expect(nearest.name).toBe('Cagliari');
-    });
-
-    it('caches the city list and fetches it only once', async () => {
-        mockFetch.mockResolvedValue({ ok: true, json: async () => citiesFixture });
+    it('caches the fallback city list and fetches it only once', async () => {
+        mockFetch.mockImplementation(async (url) => {
+            if (isNearestUrl(url)) return { ok: false };
+            return { ok: true, json: async () => citiesFixture };
+        });
         const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
 
         await findNearestTrackedCity(41.9, 12.5);
         await findNearestTrackedCity(40.8, 14.2);
-        expect(mockFetch).toHaveBeenCalledTimes(1);
+        const listFetches = mockFetch.mock.calls.filter(([url]) => !isNearestUrl(url));
+        expect(listFetches).toHaveLength(1);
     });
 
-    it('returns null when the city list request fails', async () => {
+    it('returns null when both the endpoint and the city list fail', async () => {
         mockFetch.mockRejectedValue(new Error('network down'));
         const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
 
@@ -51,17 +70,23 @@ describe('findNearestTrackedCity', () => {
         expect(nearest).toBeNull();
     });
 
-    it('returns null when the server response has no coordinates yet', async () => {
-        mockFetch.mockResolvedValue({
-            ok: true,
-            json: async () => [{ name: 'Roma' }] // old format without lat/lng
+    it('returns null when the fallback list response has no coordinates yet', async () => {
+        mockFetch.mockImplementation(async (url) => {
+            if (isNearestUrl(url)) return { ok: false };
+            return { ok: true, json: async () => [{ name: 'Roma' }] }; // old format without lat/lng
         });
         const { findNearestTrackedCity } = await import('../../../client/src/services/geocoding');
 
-        mockFetch.mockResolvedValueOnce({ ok: true, json: async () => [] });
+        mockFetch.mockImplementation(async (url) => {
+            if (isNearestUrl(url)) return { ok: false };
+            return { ok: true, json: async () => [] };
+        });
         expect(await findNearestTrackedCity(41.9, 12.5)).toBeNull();
 
-        mockFetch.mockResolvedValueOnce({ ok: false });
+        mockFetch.mockImplementation(async (url) => {
+            if (isNearestUrl(url)) return { ok: false };
+            return { ok: false };
+        });
         expect(await findNearestTrackedCity(41.9, 12.5)).toBeNull();
 
         mockFetch.mockRejectedValueOnce('raw-err');

@@ -6,10 +6,10 @@ import { slugify, translateFuel } from '../utils/formatters';
 import { findNearestTrackedCity } from '../services/geocoding';
 
 // When the user clicks the map or shares the GPS position, snaps to the
-// tracked provincial capital closest to that point and navigates to its
-// canonical city route, preserving query params (serviceType). No external
-// geocoding request is needed: the tracked city list with coordinates comes
-// from /api/cities and is cached client-side.
+// comune closest to that point (resolved server-side from the stations data
+// via /api/cities/nearest, with a fallback on the provincial capitals list)
+// and navigates to its canonical city route, preserving query params
+// (serviceType). No external geocoding request is needed.
 export function useReverseGeocode(currLang, fuelType) {
     const { userPos } = useStations();
     const navigate = useNavigate();

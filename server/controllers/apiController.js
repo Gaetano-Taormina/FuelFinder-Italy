@@ -27,6 +27,79 @@ const getCityData = () => {
     return cityDataCache;
 };
 
+// Roman particles stay lowercase in title-cased comune names (except when
+// they open the name): "SANT'ANGELO DELLA VITTORIA" -> "Sant'Angelo della Vittoria".
+const NAME_PARTICLES = new Set([
+    'di', 'de', 'degli', 'del', 'della', 'delle', 'dei', 'dal', 'dalla', 'dallo', 'dall',
+    'da', 'a', 'e', 'o', 'su', 'in', 'al', 'ai', 'allo', 'alla', 'agli', 'alle',
+    'sul', 'sulla', 'sullo', 'sull', 'per', 'en', 'con', 'fra', 'tra'
+]);
+
+function titleCaseComune(raw) {
+    const words = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    return words
+        .map((word, index) => {
+            if (!NAME_PARTICLES.has(word) || index === 0) {
+                return word.split("'").map((part) => (part ? part.charAt(0).toUpperCase() + part.slice(1) : part)).join("'");
+            }
+            return word;
+        })
+        .join(' ');
+}
+
+// MIMIT raw data contains junk "comuni" (km markers, addresses with numbers).
+// A real comune name only has letters, spaces, apostrophes and hyphens.
+function isPlausibleComune(name) {
+    return name.length >= 3 && /^[A-ZÀÈÉÌÍÒÓÙÚ'\s-]+$/i.test(name);
+}
+
+// Full comune list with coordinates, built live from the stations table so it
+// always matches the synced data. Served ONLY by /api/cities/nearest for the
+// client-side map-click reverse geocoding. /api/cities keeps serving the
+// restricted provincial capitals list in data/cities.json (SEO choice).
+let comuniCache = null;
+
+const COMUNI_SQL = `
+    SELECT comune AS name, provincia AS province,
+           AVG(latitudine) AS lat, AVG(longitudine) AS lng, COUNT(*) AS stations
+    FROM stations
+    WHERE comune IS NOT NULL AND TRIM(comune) <> ''
+    GROUP BY UPPER(TRIM(comune))
+    ORDER BY name
+`;
+
+const getComuniFromDb = async (db) => {
+    if (!db || typeof db.execute !== 'function') return null;
+    if (comuniCache) return comuniCache;
+    try {
+        const result = await db.execute({ sql: COMUNI_SQL, args: [] });
+        const rows = result?.rows || [];
+        const comuni = rows
+            .map((row) => ({
+                name: titleCaseComune(String(row.name).trim()),
+                province: row.province ? titleCaseComune(String(row.province).trim()) : null,
+                lat: Math.round(Number(row.lat) * 1e6) / 1e6,
+                lng: Math.round(Number(row.lng) * 1e6) / 1e6,
+                stations: Number(row.stations)
+            }))
+            .filter((row) => isPlausibleComune(row.name));
+        if (comuni.length > 0) comuniCache = comuni;
+        return comuniCache;
+    } catch {
+        // DB unavailable or schema changed: the endpoint reports unavailability
+        return null;
+    }
+};
+
+const haversineKm = (lat1, lng1, lat2, lng2) => {
+    const R = 6371;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 const CACHE_TTL = 15 * 60 * 1000; // 15 minuti
 const MAX_CACHE_SIZE = 1000;
 const apiCache = new Map();
@@ -63,6 +136,7 @@ function generateETag(data) {
 
 export class ApiController {
     constructor(db) {
+        this.db = db;
         this.stationService = new StationService(db);
     }
 
@@ -185,6 +259,39 @@ export class ApiController {
             return res.status(400).json({ error: 'Missing slug parameter' });
         }
         return this.getCities(req, res, next);
+    }
+
+    // Reverse geocoding for map clicks: returns the real comune closest to the
+    // given point, built from the stations table. Keeps /api/cities small
+    // (provincial capitals only) while the URL still reflects the actual town.
+    getNearestCity = async (req, res, next) => {
+        try {
+            const lat = Number(req.query?.lat);
+            const lng = Number(req.query?.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+                return res.status(400).json({ error: 'Missing or invalid lat/lng parameters' });
+            }
+
+            const comuni = await getComuniFromDb(this.db);
+            if (!comuni || comuni.length === 0) {
+                return res.status(503).json({ error: 'Comune list unavailable' });
+            }
+
+            let nearest = null;
+            let bestDistance = Infinity;
+            for (const comune of comuni) {
+                const distance = haversineKm(lat, lng, comune.lat, comune.lng);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    nearest = comune;
+                }
+            }
+
+            res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=900');
+            return res.json({ ...nearest, distanceKm: Math.round(bestDistance * 10) / 10 });
+        } catch (error) {
+            next(error);
+        }
     }
 
     getStationById = async (req, res, next) => {
